@@ -1,0 +1,275 @@
+@assets/platform
+
+core #assets/core
+#ui/font
+
+pub struct Canvas {
+    pub width int
+    pub height int
+    pub rgba []u8
+    pub stack font.FontStack
+    pub atlas font.GlyphAtlas
+    pub fonts_ok bool
+}
+
+pub fn new_canvas(w int, h int) Canvas {
+    cw := core.clamp_i(w, 64, 4096)
+    ch := core.clamp_i(h, 64, 4096)
+    $rgba := []u8{}
+    rgba.resize_zero(cw * ch * 4)
+    $stack := font.new_font_stack()
+    $atlas := font.new_glyph_atlas(1024, 1024, 2048, 2048) >>>
+    $ok := false
+    ui_raw := read_asset_bytes("fonts/font.ttf")
+    if ui_raw.len > 500 {
+        b := font.bytes_from_string(&ui_raw)
+        face := font.parse_ttf(&b, 0, 1) >>> (err) {
+            _ := err
+            << Canvas{width: cw, height: ch, rgba: rgba, stack: stack, atlas: atlas, fonts_ok: false}
+        }
+        _ := stack.add_face(face)
+        ok = true
+    }
+    cjk_raw := read_asset_bytes("fonts/cjk.ttf")
+    if cjk_raw.len > 500 {
+        b := font.bytes_from_string(&cjk_raw)
+        face := font.parse_ttf(&b, 0, 2) >>> (err) {
+            _ := err
+            << Canvas{width: cw, height: ch, rgba: rgba, stack: stack, atlas: atlas, fonts_ok: ok}
+        }
+        _ := stack.add_face(face)
+    }
+    ic_raw := read_asset_bytes("fonts/icons.ttf")
+    if ic_raw.len > 500 {
+        b := font.bytes_from_string(&ic_raw)
+        face := font.parse_ttf(&b, 0, 3) >>> (err) {
+            _ := err
+            << Canvas{width: cw, height: ch, rgba: rgba, stack: stack, atlas: atlas, fonts_ok: ok}
+        }
+        _ := stack.add_face(face)
+    }
+    << Canvas{width: cw, height: ch, rgba: rgba, stack: stack, atlas: atlas, fonts_ok: ok}
+}
+
+pub fn (c $&Canvas) clear(rgb int) {
+    r := u8((rgb >> 16) & 255)
+    g := u8((rgb >> 8) & 255)
+    b := u8(rgb & 255)
+    $i := 0
+    n := c.rgba.len
+    while i + 3 < n {
+        c.rgba[i] = r
+        c.rgba[i + 1] = g
+        c.rgba[i + 2] = b
+        c.rgba[i + 3] = u8(255)
+        i += 4
+    }
+}
+
+pub fn (c $&Canvas) blend_px(x int, y int, r int, g int, b int, a int) {
+    if x < 0 || y < 0 || x >= c.width || y >= c.height || a <= 0 { << }
+    idx := (y * c.width + x) * 4
+    if a >= 255 {
+        c.rgba[idx] = u8(r)
+        c.rgba[idx + 1] = u8(g)
+        c.rgba[idx + 2] = u8(b)
+        c.rgba[idx + 3] = u8(255)
+        <<
+    }
+    inv := 255 - a
+    dr := int(c.rgba[idx])
+    dg := int(c.rgba[idx + 1])
+    db := int(c.rgba[idx + 2])
+    c.rgba[idx] = u8((r * a + dr * inv) / 255)
+    c.rgba[idx + 1] = u8((g * a + dg * inv) / 255)
+    c.rgba[idx + 2] = u8((b * a + db * inv) / 255)
+    c.rgba[idx + 3] = u8(255)
+}
+
+pub fn (c $&Canvas) fill_rect(x int, y int, w int, h int, rgb int) {
+    x0 := core.clamp_i(x, 0, c.width)
+    y0 := core.clamp_i(y, 0, c.height)
+    x1 := core.clamp_i(x + w, 0, c.width)
+    y1 := core.clamp_i(y + h, 0, c.height)
+    r := u8((rgb >> 16) & 255)
+    g := u8((rgb >> 8) & 255)
+    b := u8(rgb & 255)
+    $yy := y0
+    while yy < y1 {
+        $xx := x0
+        while xx < x1 {
+            idx := (yy * c.width + xx) * 4
+            c.rgba[idx] = r
+            c.rgba[idx + 1] = g
+            c.rgba[idx + 2] = b
+            c.rgba[idx + 3] = u8(255)
+            xx += 1
+        }
+        yy += 1
+    }
+}
+
+pub fn (c $&Canvas) fill_round_rect(x int, y int, w int, h int, rad int, rgb int) {
+    if w <= 0 || h <= 0 { << }
+    cr := core.clamp_i(rad, 0, core.min_i(w / 2, h / 2))
+    if cr <= 0 {
+        c.fill_rect(x, y, w, h, rgb)
+        <<
+    }
+    r := (rgb >> 16) & 255
+    g := (rgb >> 8) & 255
+    b := rgb & 255
+    x0 := core.clamp_i(x, 0, c.width)
+    y0 := core.clamp_i(y, 0, c.height)
+    x1 := core.clamp_i(x + w, 0, c.width)
+    y1 := core.clamp_i(y + h, 0, c.height)
+    r2 := cr * cr
+    $yy := y0
+    while yy < y1 {
+        dy := yy - y
+        $cy := -1
+        if dy < cr { cy = cr - 1 - dy }
+        else if dy >= h - cr { cy = dy - (h - cr) }
+        $xx := x0
+        while xx < x1 {
+            dx := xx - x
+            $cx := -1
+            if dx < cr { cx = cr - 1 - dx }
+            else if dx >= w - cr { cx = dx - (w - cr) }
+            if cx >= 0 && cy >= 0 {
+                if cx * cx + cy * cy <= r2 {
+                    c.blend_px(xx, yy, r, g, b, 255)
+                }
+            } else {
+                c.blend_px(xx, yy, r, g, b, 255)
+            }
+            xx += 1
+        }
+        yy += 1
+    }
+}
+
+pub fn (c $&Canvas) stroke_round_rect(x int, y int, w int, h int, rad int, rgb int) {
+    c.fill_rect(x + rad, y, w - rad * 2, 1, rgb)
+    c.fill_rect(x + rad, y + h - 1, w - rad * 2, 1, rgb)
+    c.fill_rect(x, y + rad, 1, h - rad * 2, rgb)
+    c.fill_rect(x + w - 1, y + rad, 1, h - rad * 2, rgb)
+}
+
+pub fn (c $&Canvas) fill_circle(cx int, cy int, rad int, rgb int) {
+    r := (rgb >> 16) & 255
+    g := (rgb >> 8) & 255
+    b := rgb & 255
+    r2 := rad * rad
+    $dy := -rad
+    while dy <= rad {
+        $dx := -rad
+        while dx <= rad {
+            if dx * dx + dy * dy <= r2 {
+                c.blend_px(cx + dx, cy + dy, r, g, b, 255)
+            }
+            dx += 1
+        }
+        dy += 1
+    }
+}
+
+fn next_utf8_cp(s &string, idx $&int) int {
+    i := *idx
+    if i >= s.len { << 0 }
+    b0 := (*s)[i] & 255
+    if b0 < 0x80 {
+        *idx = i + 1
+        << b0
+    }
+    if (b0 & 0xE0) == 0xC0 && i + 1 < s.len {
+        b1 := (*s)[i + 1] & 255
+        *idx = i + 2
+        << ((b0 & 0x1F) << 6) | (b1 & 0x3F)
+    }
+    if (b0 & 0xF0) == 0xE0 && i + 2 < s.len {
+        b1 := (*s)[i + 1] & 255
+        b2 := (*s)[i + 2] & 255
+        *idx = i + 3
+        << ((b0 & 0x0F) << 12) | ((b1 & 0x3F) << 6) | (b2 & 0x3F)
+    }
+    if (b0 & 0xF8) == 0xF0 && i + 3 < s.len {
+        b1 := (*s)[i + 1] & 255
+        b2 := (*s)[i + 2] & 255
+        b3 := (*s)[i + 3] & 255
+        *idx = i + 4
+        << ((b0 & 0x07) << 18) | ((b1 & 0x3F) << 12) | ((b2 & 0x3F) << 6) | (b3 & 0x3F)
+    }
+    *idx = i + 1
+    << 63
+}
+
+pub fn (c $&Canvas) measure_text(text &string, px int) int {
+    if !c.fonts_ok || text.len == 0 { << 0 }
+    fpx := f64(core.clamp_i(px, 8, 48))
+    $pen_x := 0.0
+    $i := 0
+    while i < text.len {
+        cp := next_utf8_cp(text, $&i)
+        ent := c.atlas.get_codepoint(&c.stack, cp, fpx) >>> (err) {
+            _ := err
+            c.atlas.clear()
+            pen_x += fpx * 0.5
+            ->
+        }
+        pen_x += ent.advance_x
+    }
+    << int(pen_x)
+}
+
+pub fn (c $&Canvas) draw_text(x int, y int, text string, px int, rgb int) int {
+    if !c.fonts_ok || text.len == 0 { << x }
+    r := (rgb >> 16) & 255
+    g := (rgb >> 8) & 255
+    b := rgb & 255
+    fpx := f64(core.clamp_i(px, 8, 48))
+    $pen_x := f64(x)
+    baseline := y + int(fpx * 0.88)
+    $i := 0
+    while i < text.len {
+        cp := next_utf8_cp(&text, $&i)
+        ent := c.atlas.get_codepoint(&c.stack, cp, fpx) >>> (err) {
+            _ := err
+            c.atlas.clear()
+            pen_x += fpx * 0.5
+            ->
+        }
+        if ent.has_ink && ent.w > 0 && ent.h > 0 {
+            gx := int(pen_x) + ent.offset_x
+            gy := baseline + ent.offset_y
+            $row := 0
+            while row < ent.h {
+                $col := 0
+                while col < ent.w {
+                    ai := (ent.y + row) * c.atlas.width + (ent.x + col)
+                    if ai >= 0 && ai < c.atlas.pixels.len {
+                        cov := int(c.atlas.pixels[ai])
+                        if cov > 0 {
+                            c.blend_px(gx + col, gy + row, r, g, b, cov)
+                        }
+                    }
+                    col += 1
+                }
+                row += 1
+            }
+        }
+        pen_x += ent.advance_x
+    }
+    << int(pen_x)
+}
+
+pub fn (c &Canvas) fnv_hash() u64 {
+    $h := (u64(0xcbf29ce4) << u64(32)) | u64(0x84222325)
+    $i := 0
+    n := c.rgba.len
+    while i < n {
+        h = (h ^ u64(c.rgba[i])) * u64(0x100000001b3)
+        i += 16
+    }
+    << h
+}

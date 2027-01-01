@@ -1,0 +1,621 @@
+@assets/core
+
+#encoding/xun
+#strings
+
+pub const APP_VERSION = "0.1.0"
+pub const APP_NAME = "Assets"
+pub const APP_LOGO_REL = "brand/logo.png"
+pub const ASSETS_ID = "org.xulang.assets"
+pub const ASSETS_NAME = "Xu Shared Assets"
+pub const SCHEMA_VERSION = 1
+
+pub const PLAT_MACOS = 0
+pub const PLAT_LINUX = 1
+pub const PLAT_WINDOWS = 2
+pub const PLAT_XUOS = 6
+
+pub const DEFAULT_RELEASE_BASE = "https://github.com/nouoxu/assets/releases/download"
+
+pub struct SystemConfig {
+    pub schema_version int
+    pub theme string
+    pub appearance string
+    pub accent string
+    pub locale string
+    pub font_family string
+    pub ui_font string
+    pub mono_font string
+    pub cjk_font string
+    pub font_size int
+    pub density string
+    pub corner_radius int
+    pub window_controls_min bool
+    pub window_controls_max bool
+    pub window_controls_pin bool
+    pub default_editor string
+    pub default_terminal string
+    pub default_browser string
+    pub default_file_manager string
+}
+
+pub struct AssetFileEntry {
+    pub path string
+    pub sha256 string
+    pub size int
+}
+
+pub struct AssetManifest {
+    pub valid bool
+    pub id string
+    pub name string
+    pub version string
+    pub schema_version int
+    pub min_xu_version string
+    pub file_count int
+    pub total_bytes int
+    pub files []AssetFileEntry
+}
+
+pub fn default_system_config() SystemConfig {
+    << SystemConfig{
+        schema_version: SCHEMA_VERSION,
+        theme: "dark",
+        appearance: "auto",
+        accent: "38BDF8",
+        locale: "zh-CN",
+        font_family: "default",
+        ui_font: "font.ttf",
+        mono_font: "mono.ttf",
+        cjk_font: "cjk.ttf",
+        font_size: 14,
+        density: "comfortable",
+        corner_radius: 10,
+        window_controls_min: true,
+        window_controls_max: true,
+        window_controls_pin: false,
+        default_editor: "forge",
+        default_terminal: "prompt",
+        default_browser: "horizon",
+        default_file_manager: "folio"
+    }
+}
+
+pub fn clamp_i(v int, lo int, hi int) int {
+    if v < lo { << lo }
+    if v > hi { << hi }
+    << v
+}
+
+pub fn max_i(a int, b int) int {
+    if a >= b { << a }
+    << b
+}
+
+pub fn min_i(a int, b int) int {
+    if a <= b { << a }
+    << b
+}
+
+pub fn sel_i(cond bool, a int, b int) int {
+    if cond { << a }
+    << b
+}
+
+pub fn sel_s(cond bool, a string, b string) string {
+    if cond { << a }
+    << b
+}
+
+pub fn to_lower_ascii(s &string) string {
+    $out := ""
+    for i in 0:s.len {
+        c := (*s)[i] & 255
+        if c >= 65 && c <= 90 { out.push_byte(c + 32) }
+        else { out.push_byte(c) }
+    }
+    << out
+}
+
+pub fn strip_accent_hash(s &string) string {
+    $t := strings.trim_space(s)
+    if t.len > 0 && (t[0] & 255) == 35 { t = t[1:t.len] }
+    << strings.to_upper(&t)
+}
+
+pub fn parse_hex_rgb(hex &string, fallback int) int {
+    h := strip_accent_hash(hex)
+    if h.len != 6 { << fallback }
+    $val := 0
+    for i in 0:6 {
+        c := h[i] & 255
+        $d := -1
+        if c >= 48 && c <= 57 { d = c - 48 }
+        else if c >= 65 && c <= 70 { d = c - 55 }
+        else if c >= 97 && c <= 102 { d = c - 87 }
+        if d < 0 { << fallback }
+        val = (val << 4) | d
+    }
+    << val
+}
+
+pub fn parse_int_basic(s &string, fallback int) int {
+    t := strings.trim_space(s)
+    if t.len == 0 { << fallback }
+    $neg := false
+    $i := 0
+    if (t[0] & 255) == 45 {
+        neg = true
+        i = 1
+    }
+    if i >= t.len { << fallback }
+    $v := 0
+    while i < t.len {
+        c := t[i] & 255
+        if c < 48 || c > 57 { << fallback }
+        v = v * 10 + (c - 48)
+        i += 1
+    }
+    if neg { << -v }
+    << v
+}
+
+pub fn parse_bool_basic(s &string, fallback bool) bool {
+    low := to_lower_ascii(&strings.trim_space(s))
+    if low == "true" || low == "1" || low == "yes" || low == "on" { << true }
+    if low == "false" || low == "0" || low == "no" || low == "off" { << false }
+    << fallback
+}
+
+pub fn parse_semver_triplet(v &string, out_maj $&int, out_min $&int, out_pat $&int) {
+    *out_maj = 0
+    *out_min = 0
+    *out_pat = 0
+    $s := strings.trim_space(v)
+    if s.len > 0 && ((s[0] & 255) == 118 || (s[0] & 255) == 86) {
+        s = s[1:s.len]
+    }
+    dash := strings.index_of(&s, "-")
+    if dash >= 0 { s = s[0:dash] }
+    plus := strings.index_of(&s, "+")
+    if plus >= 0 { s = s[0:plus] }
+    parts := strings.split(&s, ".")
+    if parts.len > 0 { *out_maj = parse_int_basic(&parts[0], 0) }
+    if parts.len > 1 { *out_min = parse_int_basic(&parts[1], 0) }
+    if parts.len > 2 { *out_pat = parse_int_basic(&parts[2], 0) }
+}
+
+pub fn compare_semver(a &string, b &string) int {
+    $am := 0
+    $an := 0
+    $ap := 0
+    $bm := 0
+    $bn := 0
+    $bp := 0
+    parse_semver_triplet(a, $&am, $&an, $&ap)
+    parse_semver_triplet(b, $&bm, $&bn, $&bp)
+    if am != bm {
+        if am < bm { << -1 }
+        << 1
+    }
+    if an != bn {
+        if an < bn { << -1 }
+        << 1
+    }
+    if ap != bp {
+        if ap < bp { << -1 }
+        << 1
+    }
+    << 0
+}
+
+pub fn parse_system_xun(raw &string) SystemConfig {
+    $cfg := default_system_config()
+    if raw.len == 0 { << cfg }
+    doc := xun.parse(raw) >>> (err) {
+        _ := err
+        << parse_system_xun_lines(raw, &cfg)
+    }
+    root := doc.root()
+    if !doc.is_dict(root) { << parse_system_xun_lines(raw, &cfg) }
+    n := doc.get(root, "schema_version")
+    if n >= 0 { cfg.schema_version = doc.as_int(n) }
+    n_theme := doc.get(root, "theme")
+    if n_theme >= 0 {
+        tv := doc.as_str(n_theme)
+        k_t := "theme"
+        _ := config_set($&cfg, &k_t, &tv)
+    }
+    n_app := doc.get(root, "appearance")
+    if n_app >= 0 {
+        av := doc.as_str(n_app)
+        k_a := "appearance"
+        _ := config_set($&cfg, &k_a, &av)
+    }
+    n_acc := doc.get(root, "accent")
+    if n_acc >= 0 {
+        acv := doc.as_str(n_acc)
+        k_ac := "accent"
+        _ := config_set($&cfg, &k_ac, &acv)
+    }
+    n_loc := doc.get(root, "locale")
+    if n_loc >= 0 {
+        lv := doc.as_str(n_loc)
+        k_l := "locale"
+        _ := config_set($&cfg, &k_l, &lv)
+    }
+    n_ff := doc.get(root, "font_family")
+    if n_ff >= 0 {
+        fv := doc.as_str(n_ff)
+        k_ff := "font_family"
+        _ := config_set($&cfg, &k_ff, &fv)
+    }
+    n_uf := doc.get(root, "ui_font")
+    if n_uf >= 0 {
+        uv := doc.as_str(n_uf)
+        k_uf := "ui_font"
+        _ := config_set($&cfg, &k_uf, &uv)
+    }
+    n_mf := doc.get(root, "mono_font")
+    if n_mf >= 0 {
+        mv := doc.as_str(n_mf)
+        k_mf := "mono_font"
+        _ := config_set($&cfg, &k_mf, &mv)
+    }
+    n_cf := doc.get(root, "cjk_font")
+    if n_cf >= 0 {
+        cv := doc.as_str(n_cf)
+        k_cf := "cjk_font"
+        _ := config_set($&cfg, &k_cf, &cv)
+    }
+    n_fs := doc.get(root, "font_size")
+    if n_fs >= 0 { cfg.font_size = clamp_i(doc.as_int(n_fs), 10, 28) }
+    n_den := doc.get(root, "density")
+    if n_den >= 0 {
+        dv := doc.as_str(n_den)
+        k_d := "density"
+        _ := config_set($&cfg, &k_d, &dv)
+    }
+    n_cr := doc.get(root, "corner_radius")
+    if n_cr >= 0 { cfg.corner_radius = clamp_i(doc.as_int(n_cr), 0, 20) }
+    n_min := doc.get(root, "window_controls_min")
+    if n_min >= 0 { cfg.window_controls_min = doc.as_bool(n_min) }
+    n_max := doc.get(root, "window_controls_max")
+    if n_max >= 0 { cfg.window_controls_max = doc.as_bool(n_max) }
+    n_pin := doc.get(root, "window_controls_pin")
+    if n_pin >= 0 { cfg.window_controls_pin = doc.as_bool(n_pin) }
+    n_de := doc.get(root, "default_editor")
+    if n_de >= 0 {
+        ev := doc.as_str(n_de)
+        k_de := "default_editor"
+        _ := config_set($&cfg, &k_de, &ev)
+    }
+    n_dt := doc.get(root, "default_terminal")
+    if n_dt >= 0 {
+        tv2 := doc.as_str(n_dt)
+        k_dt := "default_terminal"
+        _ := config_set($&cfg, &k_dt, &tv2)
+    }
+    n_db := doc.get(root, "default_browser")
+    if n_db >= 0 {
+        bv := doc.as_str(n_db)
+        k_db := "default_browser"
+        _ := config_set($&cfg, &k_db, &bv)
+    }
+    n_df := doc.get(root, "default_file_manager")
+    if n_df >= 0 {
+        fmv := doc.as_str(n_df)
+        k_df := "default_file_manager"
+        _ := config_set($&cfg, &k_df, &fmv)
+    }
+    << cfg
+}
+
+fn clone_system_config(base &SystemConfig) SystemConfig {
+    << SystemConfig{
+        schema_version: base.schema_version,
+        theme: base.theme + "",
+        appearance: base.appearance + "",
+        accent: base.accent + "",
+        locale: base.locale + "",
+        font_family: base.font_family + "",
+        ui_font: base.ui_font + "",
+        mono_font: base.mono_font + "",
+        cjk_font: base.cjk_font + "",
+        font_size: base.font_size,
+        density: base.density + "",
+        corner_radius: base.corner_radius,
+        window_controls_min: base.window_controls_min,
+        window_controls_max: base.window_controls_max,
+        window_controls_pin: base.window_controls_pin,
+        default_editor: base.default_editor + "",
+        default_terminal: base.default_terminal + "",
+        default_browser: base.default_browser + "",
+        default_file_manager: base.default_file_manager + ""
+    }
+}
+
+fn parse_system_xun_lines(raw &string, base &SystemConfig) SystemConfig {
+    $cfg := clone_system_config(base)
+    lines := strings.split(raw, "\n")
+    for i in 0:lines.len {
+        line := strings.trim_space(&lines[i])
+        if line.len == 0 || (line[0] & 255) == 35 { -> }
+        colon := strings.index_of(&line, ":")
+        if colon <= 0 { -> }
+        k := strings.trim_space(&line[0:colon])
+        $v := strings.trim_space(&line[colon + 1 : line.len])
+        if strings.has_prefix(&v, "!b ") { v = strings.trim_space(&v[3:v.len]) }
+        if v.len >= 2 && (v[0] & 255) == 34 && (v[v.len - 1] & 255) == 34 {
+            v = v[1:v.len - 1]
+        }
+        _ := config_set($&cfg, &k, &v)
+    }
+    << cfg
+}
+
+pub fn serialize_system_xun(cfg &SystemConfig) string {
+    $out := "# Xu Ecosystem Unified System Configuration (org.xulang.assets v" + APP_VERSION + ")\n"
+    out.push_str("schema_version: " + str(cfg.schema_version) + "\n")
+    out.push_str("theme: " + cfg.theme + "\n")
+    out.push_str("appearance: " + cfg.appearance + "\n")
+    out.push_str("accent: " + strip_accent_hash(&cfg.accent) + "\n")
+    out.push_str("locale: " + cfg.locale + "\n")
+    out.push_str("font_family: " + cfg.font_family + "\n")
+    out.push_str("ui_font: " + cfg.ui_font + "\n")
+    out.push_str("mono_font: " + cfg.mono_font + "\n")
+    out.push_str("cjk_font: " + cfg.cjk_font + "\n")
+    out.push_str("font_size: " + str(clamp_i(cfg.font_size, 10, 28)) + "\n")
+    out.push_str("density: " + cfg.density + "\n")
+    out.push_str("corner_radius: " + str(clamp_i(cfg.corner_radius, 0, 20)) + "\n")
+    $bmin := "false"
+    if cfg.window_controls_min { bmin = "true" }
+    $bmax := "false"
+    if cfg.window_controls_max { bmax = "true" }
+    $bpin := "false"
+    if cfg.window_controls_pin { bpin = "true" }
+    out.push_str("window_controls_min: !b " + bmin + "\n")
+    out.push_str("window_controls_max: !b " + bmax + "\n")
+    out.push_str("window_controls_pin: !b " + bpin + "\n")
+    out.push_str("default_editor: " + cfg.default_editor + "\n")
+    out.push_str("default_terminal: " + cfg.default_terminal + "\n")
+    out.push_str("default_browser: " + cfg.default_browser + "\n")
+    out.push_str("default_file_manager: " + cfg.default_file_manager + "\n")
+    << out
+}
+
+pub fn serialize_win_ctrl_conf(cfg &SystemConfig) string {
+    $m := "0"
+    if cfg.window_controls_min { m = "1" }
+    $x := "0"
+    if cfg.window_controls_max { x = "1" }
+    $p := "0"
+    if cfg.window_controls_pin { p = "1" }
+    << "window_controls_min=" + m + "\nwindow_controls_max=" + x + "\nwindow_controls_pin=" + p + "\n"
+}
+
+pub fn config_get(cfg &SystemConfig, key &string) string {
+    k := to_lower_ascii(&strings.trim_space(key))
+    if k == "schema_version" { << str(cfg.schema_version) }
+    if k == "theme" { << cfg.theme + "" }
+    if k == "appearance" { << cfg.appearance + "" }
+    if k == "accent" { << cfg.accent + "" }
+    if k == "locale" { << cfg.locale + "" }
+    if k == "font_family" { << cfg.font_family + "" }
+    if k == "ui_font" { << cfg.ui_font + "" }
+    if k == "mono_font" { << cfg.mono_font + "" }
+    if k == "cjk_font" { << cfg.cjk_font + "" }
+    if k == "font_size" { << str(cfg.font_size) }
+    if k == "density" { << cfg.density + "" }
+    if k == "corner_radius" { << str(cfg.corner_radius) }
+    if k == "window_controls_min" { << str(cfg.window_controls_min) }
+    if k == "window_controls_max" { << str(cfg.window_controls_max) }
+    if k == "window_controls_pin" { << str(cfg.window_controls_pin) }
+    if k == "default_editor" { << cfg.default_editor + "" }
+    if k == "default_terminal" { << cfg.default_terminal + "" }
+    if k == "default_browser" { << cfg.default_browser + "" }
+    if k == "default_file_manager" { << cfg.default_file_manager + "" }
+    << ""
+}
+
+pub fn config_set(cfg $&SystemConfig, key &string, val &string) bool {
+    k := to_lower_ascii(&strings.trim_space(key))
+    v := strings.trim_space(val)
+    if k == "schema_version" {
+        cfg.schema_version = parse_int_basic(&v, cfg.schema_version)
+        << true
+    }
+    if k == "theme" {
+        low := to_lower_ascii(&v)
+        if low == "dark" || low == "light" {
+            cfg.theme = low
+            << true
+        }
+        << false
+    }
+    if k == "appearance" {
+        low := to_lower_ascii(&v)
+        if low == "auto" || low == "dark" || low == "light" {
+            cfg.appearance = low
+            << true
+        }
+        << false
+    }
+    if k == "accent" {
+        h := strip_accent_hash(&v)
+        if h.len == 6 {
+            cfg.accent = h
+            << true
+        }
+        << false
+    }
+    if k == "locale" {
+        if v.len >= 2 {
+            cfg.locale = v
+            << true
+        }
+        << false
+    }
+    if k == "font_family" {
+        if v.len > 0 { cfg.font_family = v }
+        << true
+    }
+    if k == "ui_font" {
+        if v.len > 0 { cfg.ui_font = v }
+        << true
+    }
+    if k == "mono_font" {
+        if v.len > 0 { cfg.mono_font = v }
+        << true
+    }
+    if k == "cjk_font" {
+        if v.len > 0 { cfg.cjk_font = v }
+        << true
+    }
+    if k == "font_size" {
+        cfg.font_size = clamp_i(parse_int_basic(&v, cfg.font_size), 10, 28)
+        << true
+    }
+    if k == "density" {
+        low := to_lower_ascii(&v)
+        if low == "compact" || low == "comfortable" {
+            cfg.density = low
+            << true
+        }
+        << false
+    }
+    if k == "corner_radius" {
+        cfg.corner_radius = clamp_i(parse_int_basic(&v, cfg.corner_radius), 0, 20)
+        << true
+    }
+    if k == "window_controls_min" {
+        cfg.window_controls_min = parse_bool_basic(&v, cfg.window_controls_min)
+        << true
+    }
+    if k == "window_controls_max" {
+        cfg.window_controls_max = parse_bool_basic(&v, cfg.window_controls_max)
+        << true
+    }
+    if k == "window_controls_pin" {
+        cfg.window_controls_pin = parse_bool_basic(&v, cfg.window_controls_pin)
+        << true
+    }
+    if k == "default_editor" {
+        if v.len > 0 { cfg.default_editor = v }
+        << true
+    }
+    if k == "default_terminal" {
+        if v.len > 0 { cfg.default_terminal = v }
+        << true
+    }
+    if k == "default_browser" {
+        if v.len > 0 { cfg.default_browser = v }
+        << true
+    }
+    if k == "default_file_manager" {
+        if v.len > 0 { cfg.default_file_manager = v }
+        << true
+    }
+    << false
+}
+
+pub fn empty_asset_manifest() AssetManifest {
+    << AssetManifest{
+        valid: false,
+        id: "",
+        name: "",
+        version: "",
+        schema_version: 0,
+        min_xu_version: "",
+        file_count: 0,
+        total_bytes: 0,
+        files: []AssetFileEntry{}
+    }
+}
+
+pub fn parse_asset_manifest(raw &string) AssetManifest {
+    $m := empty_asset_manifest()
+    if raw.len == 0 { << m }
+    doc := xun.parse(raw) >>> (err) {
+        _ := err
+        << m
+    }
+    root := doc.root()
+    if !doc.is_dict(root) { << m }
+    n_id := doc.get(root, "id")
+    if n_id >= 0 { m.id = doc.as_str(n_id) }
+    n_nm := doc.get(root, "name")
+    if n_nm >= 0 { m.name = doc.as_str(n_nm) }
+    n_ver := doc.get(root, "version")
+    if n_ver >= 0 { m.version = doc.as_str(n_ver) }
+    n_sv := doc.get(root, "schema_version")
+    if n_sv >= 0 { m.schema_version = doc.as_int(n_sv) }
+    n_xu := doc.get(root, "min_xu_version")
+    if n_xu >= 0 { m.min_xu_version = doc.as_str(n_xu) }
+    n_fc := doc.get(root, "file_count")
+    if n_fc >= 0 { m.file_count = doc.as_int(n_fc) }
+    n_tb := doc.get(root, "total_bytes")
+    if n_tb >= 0 { m.total_bytes = doc.as_int(n_tb) }
+    n_files := doc.get(root, "files")
+    if n_files >= 0 && doc.is_list(n_files) {
+        cnt := doc.count(n_files)
+        for i in 0:cnt {
+            it := doc.at(n_files, i)
+            if !doc.is_dict(it) { -> }
+            np := doc.get(it, "path")
+            ns := doc.get(it, "sha256")
+            nz := doc.get(it, "size")
+            if np >= 0 {
+                $sha := ""
+                $sz := 0
+                if ns >= 0 { sha = to_lower_ascii(&doc.as_str(ns)) }
+                if nz >= 0 { sz = doc.as_int(nz) }
+                m.files.push(AssetFileEntry{path: doc.as_str(np), sha256: sha, size: sz})
+            }
+        }
+    }
+    m.valid = m.version.len > 0 && m.id.len > 0
+    << m
+}
+
+pub fn format_bytes(bytes int) string {
+    if bytes < 1024 { << str(bytes) + " B" }
+    if bytes < 1048576 {
+        t := bytes * 10 / 1024
+        << str(t / 10) + "." + str(t % 10) + " KB"
+    }
+    t := bytes * 10 / 1048576
+    << str(t / 10) + "." + str(t % 10) + " MB"
+}
+
+pub fn json_escape(s &string) string {
+    $out := ""
+    for i in 0:s.len {
+        c := (*s)[i] & 255
+        if c == 34 { out.push_str("\\\"") }
+        else if c == 92 { out.push_str("\\\\") }
+        else if c == 10 { out.push_str("\\n") }
+        else if c == 13 { out.push_str("\\r") }
+        else if c == 9 { out.push_str("\\t") }
+        else { out.push_byte(c) }
+    }
+    << out
+}
+
+pub fn append_utf8_cp(out $&string, cp int) {
+    if cp < 0x80 {
+        out.push_byte(cp)
+    } else if cp < 0x800 {
+        out.push_byte(0xC0 | ((cp >> 6) & 0x1F))
+        out.push_byte(0x80 | (cp & 0x3F))
+    } else if cp < 0x10000 {
+        out.push_byte(0xE0 | ((cp >> 12) & 0x0F))
+        out.push_byte(0x80 | ((cp >> 6) & 0x3F))
+        out.push_byte(0x80 | (cp & 0x3F))
+    } else {
+        out.push_byte(0xF0 | ((cp >> 18) & 0x07))
+        out.push_byte(0x80 | ((cp >> 12) & 0x3F))
+        out.push_byte(0x80 | ((cp >> 6) & 0x3F))
+        out.push_byte(0x80 | (cp & 0x3F))
+    }
+}

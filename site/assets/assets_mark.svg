@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <linearGradient id="roof" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="url(#bg)" stroke="#334155" stroke-width="4"/>
+  <!-- Store awning / roof -->
+  <path d="M52 104 L74 62 H182 L204 104 Z" fill="url(#roof)"/>
+  <path d="M52 104 Q71 124 90 104 Q109 124 128 104 Q147 124 166 104 Q185 124 204 104 L204 94 H52 Z" fill="#0EA5E9"/>
+  <!-- Store body -->
+  <rect x="64" y="114" width="128" height="86" rx="14" fill="#1E293B" stroke="#38BDF8" stroke-width="6"/>
+  <!-- Shared resource cube / Xu emblem inside -->
+  <polygon points="128,128 158,144 128,160 98,144" fill="url(#accent)"/>
+  <polygon points="98,144 128,160 128,188 98,172" fill="#D97706"/>
+  <polygon points="158,144 128,160 128,188 158,172" fill="#F59E0B"/>
+</svg>

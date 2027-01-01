@@ -1,0 +1,32 @@
+name: Cloudflare Pages
+
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - 'site/**'
+      - 'defaults/**'
+      - 'brand/**'
+      - 'manifest.xun'
+      - '*.md'
+      - 'xu.xun'
+      - '.github/workflows/pages.yml'
+  pull_request:
+    paths:
+      - 'site/**'
+      - 'defaults/**'
+      - 'manifest.xun'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: cf-pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pages:
+    uses: ripetap/website/.github/workflows/subsite-cf-pages.yml@main
+    with:
+      project_name: xulang-assets
+      branch_name: ${{ github.ref_name }}
+    secrets: inherit

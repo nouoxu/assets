@@ -1,0 +1,325 @@
+@assets/app
+
+core #assets/core
+plat #assets/platform
+
+pub const SPONSOR_W = 380
+pub const SPONSOR_H = 440
+
+fn cat_matches(filter &string, cat &string) bool {
+    if filter.len == 0 || *filter == "All" { << true }
+    << *filter == *cat
+}
+
+fn app_display_name(s &SettingsState, e &core.StoreAppEntry) string {
+    if ui_is_zh(s) && e.name_zh.len > 0 { << e.name_zh + "" }
+    << e.name + ""
+}
+
+fn app_display_sum(s &SettingsState, e &core.StoreAppEntry) string {
+    if ui_is_zh(s) && e.summary_zh.len > 0 { << e.summary_zh + "" }
+    << e.summary + ""
+}
+
+fn short_badge(name &string) string {
+    if name.len == 0 { << "XU" }
+    if name.len == 1 { << *name + "" }
+    << (*name)[0:2]
+}
+
+fn trim_text(s &string, max_bytes int) string {
+    if s.len <= max_bytes { << *s + "" }
+    $cut := max_bytes
+    while cut > 0 && (((*s)[cut] & 255) & 0xC0) == 0x80 {
+        cut -= 1
+    }
+    << (*s)[0:cut] + "…"
+}
+
+fn kofi_url(s &SettingsState) string {
+    if s.store_cfg.sponsor_url.len > 0 { << s.store_cfg.sponsor_url + "" }
+    << core.SPONSOR_KOFI_URL
+}
+
+pub fn draw_sponsor_panel(c $&plat.Canvas, s &SettingsState, px int, py int, pw int, ph int, dark bool, acc int) {
+    c.fill_round_rect(px, py, pw, ph, 14, card_col(dark))
+    c.stroke_round_rect(px, py, pw, ph, 14, border_col(dark))
+
+    // Calm minimalist title (no loud orange banner)
+    title_s := lbl(s, "赞赏支持", "Support RipeTap")
+    _ := c.draw_text(px + 22, py + 24, title_s, 15, fg_col(dark))
+
+    // Clean white QR container (no duplicate caption text underneath)
+    qr_box := core.clamp_i(core.min_i(pw - 40, ph - 180), 140, 210)
+    qx := px + (pw - qr_box) / 2
+    qy := py + 62
+    c.fill_round_rect(qx, qy, qr_box, qr_box, 12, 0xFFFFFF)
+    if s.sponsor_qr.width > 0 {
+        pad := 6
+        c.blit_rgba_scaled(&s.sponsor_qr, qx + pad, qy + pad, qr_box - pad * 2, qr_box - pad * 2)
+    } else {
+        _ := c.draw_text(qx + 32, qy + qr_box / 2 - 8, "sponsor_qr.png", 12, 0x334155)
+    }
+
+    // Minimalist Ko-fi button (quiet in ZH, warm amber in EN)
+    ky := qy + qr_box + 24
+    k_lbl := lbl(s, "海外赞赏 · Ko-fi", "Support on Ko-fi")
+    draw_btn(c, px + 20, ky, pw - 40, 32, k_lbl, !ui_is_zh(s), dark, 0xD97706)
+
+    // Quiet footer email
+    _ := c.draw_text(px + 22, py + ph - 34, core.SUPPORT_EMAIL, 11, muted_col(dark))
+}
+
+pub fn draw_store(c $&plat.Canvas, s &SettingsState, dark bool, acc int, ox int) {
+    col_w := 668
+    // Minimalist single row: borderless category tabs + quiet Refresh button
+    cats_zh := ["全部", "开发", "工具", "网络", "系统"]
+    cats_en := ["All", "Dev", "Utils", "Net", "Sys"]
+    cats_id := ["All", "Development", "Utilities", "Internet", "System"]
+    for ci in 0:5 {
+        cx := ox + ci * 68
+        act := (s.store_cat_filter.len == 0 && ci == 0) || s.store_cat_filter == cats_id[ci]
+        if act {
+            c.fill_round_rect(cx, 64, 60, 28, 7, chip_col(dark))
+        }
+        tc := core.sel_i(act, fg_col(dark), muted_col(dark))
+        cl := lbl(s, cats_zh[ci], cats_en[ci])
+        clw := c.measure_text(&cl, 13)
+        _ := c.draw_text(cx + core.max_i(6, (60 - clw) / 2), 70, cl, 13, tc)
+    }
+    // Subtle refresh ghost button
+    r_hov := in_rect(s.hover_x, s.hover_y, ox + col_w - 72, 64, 72, 28)
+    if r_hov {
+        c.fill_round_rect(ox + col_w - 72, 64, 72, 28, 7, chip_col(dark))
+    }
+    rl := lbl(s, "刷新", "Refresh")
+    rlw := c.measure_text(&rl, 13)
+    _ := c.draw_text(ox + col_w - 72 + core.max_i(6, (72 - rlw) / 2), 70, rl, 13, core.sel_i(r_hov, fg_col(dark), muted_col(dark)))
+
+    // Spacious 2-column minimalist app cards — ONE clean action button per card!
+    card_w := 326
+    card_h := 96
+    gap := 16
+    $shown := 0
+    for i in 0:s.catalog.apps.len {
+        a := &s.catalog.apps[i]
+        if !cat_matches(&s.store_cat_filter, &a.category) { -> }
+        if shown >= 8 { <- }
+        col := shown % 2
+        row := shown / 2
+        cx := ox + col * (card_w + gap)
+        cy := 108 + row * (card_h + 14)
+        shown += 1
+
+        c.fill_round_rect(cx, cy, card_w, card_h, 12, card_col(dark))
+        c.stroke_round_rect(cx, cy, card_w, card_h, 12, border_col(dark))
+
+        ac := core.parse_hex_rgb(&a.accent, acc)
+        c.fill_round_rect(cx + 16, cy + 16, 36, 36, 10, ac)
+        _ := c.draw_text(cx + 24, cy + 25, short_badge(&a.name), 13, 0x0B0F17)
+
+        nm := app_display_name(s, a)
+        _ := c.draw_text(cx + 64, cy + 16, nm, 14, fg_col(dark))
+        _ := c.draw_text(cx + 64, cy + 36, "v" + a.version, 11, muted_col(dark))
+
+        sum := app_display_sum(s, a)
+        _ := c.draw_text(cx + 16, cy + 64, trim_text(&sum, 38), 11, muted_col(dark))
+
+        inst := plat.detect_app_installed(&a.bin)
+        inst_ver := plat.store_installed_version(&a.bin)
+        needs_upd := inst && inst_ver.len > 0 && core.compare_semver(&inst_ver, &a.version) < 0
+        bx := cx + card_w - 88
+        by := cy + 19
+        if needs_upd {
+            draw_btn(c, bx, by, 72, 28, lbl(s, "更新", "Update"), true, dark, 0xD97706)
+        } else if inst {
+            draw_btn(c, bx, by, 72, 28, lbl(s, "打开", "Open"), false, dark, acc)
+        } else {
+            draw_btn(c, bx, by, 72, 28, lbl(s, "安装", "Install"), true, dark, acc)
+        }
+    }
+
+    // Calm right Sponsor QR card
+    draw_sponsor_panel(c, s, ox + col_w + 20, 64, 244, c.height - 92, dark, acc)
+}
+
+pub fn draw_about_modal_overlay(c $&plat.Canvas, s &SettingsState, dark bool, acc int) {
+    // Subtle dark scrim
+    $i := 0
+    n := c.rgba.len
+    while i + 3 < n {
+        c.rgba[i] = u8((int(c.rgba[i]) * 95) / 255)
+        c.rgba[i + 1] = u8((int(c.rgba[i + 1]) * 95) / 255)
+        c.rgba[i + 2] = u8((int(c.rgba[i + 2]) * 95) / 255)
+        i += 4
+    }
+    mw := 440
+    mh := core.sel_i(s.sponsor_popup, 456, 264)
+    mx := (c.width - mw) / 2
+    my := (c.height - mh) / 2
+    c.fill_round_rect(mx, my, mw, mh, 14, card_col(dark))
+    c.stroke_round_rect(mx, my, mw, mh, 14, border_col(dark))
+
+    if s.sponsor_popup {
+        draw_sponsor_panel(c, s, mx + 12, my + 12, mw - 24, mh - 58, dark, acc)
+        draw_btn(c, mx + 16, my + mh - 40, 84, 28, lbl(s, "返回", "Back"), false, dark, acc)
+        draw_btn(c, mx + mw - 100, my + mh - 40, 84, 28, lbl(s, "关闭", "Close"), true, dark, acc)
+        <<
+    }
+
+    if s.app_logo.width > 0 {
+        c.blit_rgba_scaled(&s.app_logo, mx + 24, my + 24, 44, 44)
+    } else {
+        c.fill_round_rect(mx + 24, my + 24, 44, 44, 10, acc)
+        _ := c.draw_text(mx + 39, my + 34, "A", 20, 0x0B0F17)
+    }
+    _ := c.draw_text(mx + 82, my + 24, "Assets  v" + core.APP_VERSION, 18, fg_col(dark))
+    _ := c.draw_text(mx + 82, my + 50, core.ASSETS_ID + "  ·  MIT", 12, muted_col(dark))
+
+    c.fill_rect(mx + 24, my + 84, mw - 48, 1, border_col(dark))
+    _ := c.draw_text(mx + 24, my + 104, lbl(s, "客户反馈邮箱", "Support Email"), 12, muted_col(dark))
+    _ := c.draw_text(mx + 24, my + 128, core.SUPPORT_EMAIL, 15, acc)
+    _ := c.draw_text(mx + 24, my + 160, lbl(s, "目录源: ", "Catalog: ") + s.store_cfg.catalog_url, 11, muted_col(dark))
+
+    by := my + mh - 54
+    draw_btn(c, mx + 24, by, 148, 34, lbl(s, "赞赏支持", "Support · Ko-fi"), true, dark, 0xD97706)
+    draw_btn(c, mx + mw - 106, by, 82, 34, lbl(s, "关闭", "Close"), false, dark, acc)
+}
+
+pub fn render_sponsor_window(c $&plat.Canvas, s &SettingsState) {
+    dark := ui_is_dark(s)
+    acc := accent_rgb(s)
+    c.clear(bg_col(dark))
+    draw_sponsor_panel(c, s, 16, 16, c.width - 32, c.height - 32, dark, acc)
+}
+
+pub fn handle_sponsor_window_click(s $&SettingsState, x int, y int, win_w int, win_h int) bool {
+    px := 16
+    py := 16
+    pw := win_w - 32
+    ph := win_h - 32
+    qr_box := core.clamp_i(core.min_i(pw - 40, ph - 180), 140, 210)
+    ky := py + 62 + qr_box + 24
+    if in_rect(x, y, px + 20, ky, pw - 40, 32) {
+        u := kofi_url(s)
+        << plat.open_external_url(&u)
+    }
+    << false
+}
+
+pub fn handle_store_click(s $&SettingsState, x int, y int, ox int) bool {
+    col_w := 668
+    rx := ox + col_w + 20
+    py := 64
+    ph := WIN_H - 92
+    qr_box := core.clamp_i(core.min_i(244 - 40, ph - 180), 140, 210)
+    ky := py + 62 + qr_box + 24
+    if in_rect(x, y, rx + 20, ky, 204, 32) {
+        u := kofi_url(s)
+        ok := plat.open_external_url(&u)
+        s.status_ok = ok
+        s.status_msg = core.sel_s(ok, "Opened " + u, u)
+        << true
+    }
+    if in_rect(x, y, ox + col_w - 72, 64, 72, 28) {
+        rr := plat.refresh_store_catalog(&"")
+        s.status_ok = rr.ok
+        s.status_msg = rr.message
+        if rr.ok { s.catalog = plat.load_store_catalog() }
+        << true
+    }
+    cats_id := ["All", "Development", "Utilities", "Internet", "System"]
+    for ci in 0:5 {
+        if in_rect(x, y, ox + ci * 68, 64, 60, 28) {
+            s.store_cat_filter = cats_id[ci]
+            s.status_msg = "Ready"
+            s.status_ok = true
+            << true
+        }
+    }
+    card_w := 326
+    card_h := 96
+    gap := 16
+    $shown := 0
+    for i in 0:s.catalog.apps.len {
+        a := &s.catalog.apps[i]
+        if !cat_matches(&s.store_cat_filter, &a.category) { -> }
+        if shown >= 8 { <- }
+        col := shown % 2
+        row := shown / 2
+        cx := ox + col * (card_w + gap)
+        cy := 108 + row * (card_h + 14)
+        shown += 1
+        bx := cx + card_w - 88
+        by := cy + 19
+        if in_rect(x, y, bx, by, 72, 28) {
+            inst := plat.detect_app_installed(&a.bin)
+            inst_ver := plat.store_installed_version(&a.bin)
+            needs_upd := inst && inst_ver.len > 0 && core.compare_semver(&inst_ver, &a.version) < 0
+            if needs_upd || !inst {
+                ir := plat.store_install_app(a, &"")
+                s.status_ok = ir.ok
+                s.status_msg = ir.message
+            } else {
+                ok := plat.launch_store_app(&a.bin)
+                s.status_ok = ok
+                s.status_msg = core.sel_s(ok, "Launched " + a.name, "Launch failed: " + a.name)
+            }
+            << true
+        }
+    }
+    << false
+}
+
+pub fn handle_about_modal_click(s $&SettingsState, x int, y int) bool {
+    mw := 440
+    mh := core.sel_i(s.sponsor_popup, 456, 264)
+    mx := (WIN_W - mw) / 2
+    my := (WIN_H - mh) / 2
+    if !in_rect(x, y, mx, my, mw, mh) {
+        s.about_modal = false
+        s.sponsor_popup = false
+        << true
+    }
+    if s.sponsor_popup {
+        px := mx + 12
+        py := my + 12
+        pw := mw - 24
+        ph := mh - 58
+        qr_box := core.clamp_i(core.min_i(pw - 40, ph - 180), 140, 210)
+        ky := py + 62 + qr_box + 24
+        if in_rect(x, y, px + 20, ky, pw - 40, 32) {
+            u := kofi_url(s)
+            _ := plat.open_external_url(&u)
+            << true
+        }
+        if in_rect(x, y, mx + 16, my + mh - 40, 84, 28) {
+            s.sponsor_popup = false
+            << true
+        }
+        if in_rect(x, y, mx + mw - 100, my + mh - 40, 84, 28) {
+            s.about_modal = false
+            s.sponsor_popup = false
+            << true
+        }
+        << true
+    }
+    by := my + mh - 54
+    if in_rect(x, y, mx + 24, by, 148, 34) {
+        if !ui_is_zh(s) {
+            u := kofi_url(s)
+            if plat.open_external_url(&u) {
+                s.status_ok = true
+                s.status_msg = "Opened " + u
+                << true
+            }
+        }
+        s.sponsor_popup = true
+        << true
+    }
+    if in_rect(x, y, mx + mw - 106, by, 82, 34) {
+        s.about_modal = false
+        << true
+    }
+    << true
+}

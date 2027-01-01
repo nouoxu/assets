@@ -1,0 +1,58 @@
+@assets/platform
+$xuos
+
+core #assets/core
+
+pub struct StoreInstallResult {
+    pub ok bool
+    pub app_id string
+    pub version string
+    pub install_dir string
+    pub message string
+}
+
+pub fn host_target_id() string {
+    << "xuos"
+}
+
+pub fn bundled_assets_dir() string {
+    << "/etc"
+}
+
+pub fn sync_bundled_assets_to_shared() bool {
+    << true
+}
+
+pub fn store_apps_root() string { << "/bin" }
+pub fn store_bin_dir() string { << "/bin" }
+pub fn store_ledger_path() string { << "/tmp/xu/store_installed.xun" }
+
+pub fn load_store_ledger() []core.StoreInstalledEntry {
+    << []core.StoreInstalledEntry{}
+}
+
+pub fn save_store_ledger(items &[]core.StoreInstalledEntry) bool {
+    _ := items
+    << false
+}
+
+pub fn store_installed_version(bin_name &string) string {
+    _ := bin_name
+    << ""
+}
+
+pub fn extract_app_archive(data &string, is_zip bool, stage_dir &string) bool {
+    _ := data
+    _ := is_zip
+    _ := stage_dir
+    << false
+}
+
+pub fn store_install_app(entry &core.StoreAppEntry, mirror_override &string) StoreInstallResult {
+    _ := mirror_override
+    << StoreInstallResult{ok: false, app_id: entry.id + "", version: entry.version + "", install_dir: "", message: "XUOS apps are packaged with the OS image"}
+}
+
+pub fn store_uninstall_app(query &string) StoreInstallResult {
+    << StoreInstallResult{ok: false, app_id: *query + "", version: "", install_dir: "", message: "XUOS apps cannot be uninstalled from offline ROM"}
+}

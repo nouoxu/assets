@@ -1,0 +1,221 @@
+@assets/platform
+$hosted !wasi
+
+core #assets/core
+#net/http
+#os
+#os/exec
+#strings
+#time
+
+pub struct StoreRefreshResult {
+    pub ok bool
+    pub source string
+    pub app_count int
+    pub message string
+}
+
+pub fn store_config_path() string {
+    env := strings.trim_space(&os.getenv("XU_STORE_CONFIG"))
+    if env.len > 0 { << env }
+    sc := system_config_path()
+    parent := plat_parent(&sc)
+    nm := "store.xun"
+    << plat_join(&parent, &nm)
+}
+
+pub fn store_catalog_cache_path() string {
+    env := strings.trim_space(&os.getenv("XU_STORE_CATALOG_CACHE"))
+    if env.len > 0 { << env }
+    os_id := xu_target_os()
+    home := os.getenv("HOME")
+    if os_id == core.PLAT_MACOS {
+        if home.len > 0 { << home + "/Library/Caches/Xu/store_catalog.xun" }
+        << "/tmp/xu/store_catalog.xun"
+    }
+    if os_id == core.PLAT_WINDOWS {
+        lad := os.getenv("LOCALAPPDATA")
+        if lad.len > 0 { << lad + "\\Xu\\cache\\store_catalog.xun" }
+        << "Xu\\cache\\store_catalog.xun"
+    }
+    xdg := strings.trim_space(&os.getenv("XDG_CACHE_HOME"))
+    if xdg.len > 0 { << xdg + "/xu/store_catalog.xun" }
+    if home.len > 0 { << home + "/.cache/xu/store_catalog.xun" }
+    << "/tmp/xu/store_catalog.xun"
+}
+
+pub fn load_store_config() core.StoreConfig {
+    raw := try_read(store_config_path(), "")
+    if raw.len > 0 { << core.parse_store_config(&raw) }
+    def_raw := read_asset_bytes("defaults/store.xun")
+    if def_raw.len > 0 { << core.parse_store_config(&def_raw) }
+    << core.default_store_config()
+}
+
+pub fn save_store_config(cfg &core.StoreConfig) bool {
+    << atomic_write(store_config_path(), core.serialize_store_config(cfg))
+}
+
+pub fn load_store_catalog() core.StoreCatalog {
+    cached := try_read(store_catalog_cache_path(), "")
+    if cached.len > 0 {
+        c := core.parse_store_catalog(&cached)
+        if c.apps.len > 0 { << c }
+    }
+    def_raw := read_asset_bytes("defaults/store_catalog.xun")
+    if def_raw.len > 0 {
+        c := core.parse_store_catalog(&def_raw)
+        if c.apps.len > 0 { << c }
+    }
+    << core.default_store_catalog()
+}
+
+fn fetch_catalog_text(url &string) string {
+    if strings.has_prefix(url, "file://") {
+        fp := (*url)[7:url.len]
+        << try_read(fp, "")
+    }
+    $client := http.new_client()
+    client.set_timeout(15 * time.second())
+    client.max_response_bytes = 2097152
+    resp := client.get(*url + "") >>> (err) {
+        _ := err
+        << ""
+    }
+    if resp.status_code != 200 { << "" }
+    << resp.body + ""
+}
+
+pub fn refresh_store_catalog(url_override &string) StoreRefreshResult {
+    cfg := load_store_config()
+    $url := strings.trim_space(url_override)
+    if url.len == 0 { url = strings.trim_space(&os.getenv("XU_STORE_CATALOG_URL")) }
+    if url.len == 0 { url = cfg.catalog_url + "" }
+    if url.len == 0 { url = core.DEFAULT_STORE_CATALOG_URL }
+    body := fetch_catalog_text(&url)
+    if body.len == 0 {
+        << StoreRefreshResult{ok: false, source: url + "", app_count: 0, message: "Failed to fetch catalog from " + url}
+    }
+    cat := core.parse_store_catalog(&body)
+    if cat.apps.len == 0 {
+        << StoreRefreshResult{ok: false, source: url + "", app_count: 0, message: "Invalid or empty catalog from " + url}
+    }
+    cache_p := store_catalog_cache_path()
+    if !atomic_write(cache_p + "", body) {
+        << StoreRefreshResult{ok: false, source: url + "", app_count: cat.apps.len, message: "Failed to write catalog cache " + cache_p}
+    }
+    << StoreRefreshResult{
+        ok: true,
+        source: url + "",
+        app_count: cat.apps.len,
+        message: "Updated catalog (" + str(cat.apps.len) + " apps) from " + url
+    }
+}
+
+fn capitalize_ascii(s &string) string {
+    if s.len == 0 { << "" }
+    b := (*s)[0] & 255
+    if b >= 97 && b <= 122 {
+        $out := ""
+        out.push_byte(b - 32)
+        if s.len > 1 { out = out + (*s)[1:s.len] }
+        << out
+    }
+    << *s + ""
+}
+
+fn store_app_candidates(bin_name &string, include_bare bool) []string {
+    $cands := []string{}
+    if bin_name.len == 0 { << cands }
+    env_bin := strings.trim_space(&os.getenv("XU_STORE_BIN_DIR"))
+    env_apps := strings.trim_space(&os.getenv("XU_STORE_APPS_DIR"))
+    if xu_target_os() == core.PLAT_WINDOWS {
+        $exe := *bin_name + ""
+        if !strings.has_suffix(&exe, ".exe") { exe = exe + ".exe" }
+        if env_bin.len > 0 { cands.push(env_bin + "\\" + exe) }
+        if env_apps.len > 0 { cands.push(env_apps + "\\" + *bin_name + "\\" + exe) }
+        cap := capitalize_ascii(bin_name)
+        lad := os.getenv("LOCALAPPDATA")
+        if lad.len > 0 {
+            cands.push(lad + "\\Xu\\bin\\" + exe)
+            cands.push(lad + "\\Xu\\apps\\" + *bin_name + "\\" + exe)
+            cands.push(lad + "\\" + cap + "\\" + exe)
+        }
+        pd := os.getenv("ProgramData")
+        if pd.len > 0 { cands.push(pd + "\\Xu\\bin\\" + exe) }
+        pf := os.getenv("ProgramFiles")
+        if pf.len > 0 { cands.push(pf + "\\" + cap + "\\" + exe) }
+        cands.push("..\\" + *bin_name + "\\build\\" + exe)
+        if include_bare { cands.push(exe) }
+        << cands
+    }
+    if env_bin.len > 0 { cands.push(env_bin + "/" + *bin_name) }
+    if env_apps.len > 0 { cands.push(env_apps + "/" + *bin_name + "/" + *bin_name) }
+    home := os.getenv("HOME")
+    if home.len > 0 {
+        cands.push(home + "/.local/bin/" + *bin_name)
+        cands.push(home + "/.local/opt/" + *bin_name + "/" + *bin_name)
+    }
+    cands.push("/opt/homebrew/bin/" + *bin_name)
+    cands.push("/usr/local/bin/" + *bin_name)
+    cands.push("../" + *bin_name + "/build/" + *bin_name)
+    if include_bare { cands.push(*bin_name + "") }
+    << cands
+}
+
+pub fn detect_app_installed(bin_name &string) bool {
+    cands := store_app_candidates(bin_name, false)
+    for i in 0:cands.len {
+        if file_exists(&cands[i]) { << true }
+    }
+    << false
+}
+
+pub fn launch_store_app(bin_name &string) bool {
+    cands := store_app_candidates(bin_name, true)
+    $bare := *bin_name + ""
+    if xu_target_os() == core.PLAT_WINDOWS && !strings.has_suffix(&bare, ".exe") {
+        bare = bare + ".exe"
+    }
+    for i in 0:cands.len {
+        b := cands[i] + ""
+        if b != bare && !file_exists(&b) { -> }
+        $cmd := exec.command(b)
+        _ := cmd.start() >>> (err) {
+            _ := err
+            << false
+        }
+        << true
+    }
+    << false
+}
+
+pub fn open_external_url(url &string) bool {
+    u := strings.trim_space(url)
+    if !strings.has_prefix(&u, "https://") && !strings.has_prefix(&u, "http://") {
+        << false
+    }
+    os_id := xu_target_os()
+    if os_id == core.PLAT_MACOS {
+        $cmd := exec.command("open", u + "")
+        _ := cmd.start() >>> (err) {
+            _ := err
+            << false
+        }
+        << true
+    }
+    if os_id == core.PLAT_WINDOWS {
+        $cmd := exec.command("cmd", "/c", "start", "", u + "")
+        _ := cmd.start() >>> (err) {
+            _ := err
+            << false
+        }
+        << true
+    }
+    $cmd := exec.command("xdg-open", u + "")
+    _ := cmd.start() >>> (err) {
+        _ := err
+        << false
+    }
+    << true
+}

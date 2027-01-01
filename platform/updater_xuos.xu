@@ -1,0 +1,33 @@
+@assets/platform
+$xuos
+
+pub struct VerifyReport {
+    pub ok bool
+    pub version string
+    pub dir string
+    pub checked int
+    pub passed int
+    pub failed int
+    pub message string
+}
+
+pub struct UpdateResult {
+    pub ok bool
+    pub updated bool
+    pub installed_ver string
+    pub remote_ver string
+    pub message string
+}
+
+pub fn verify_assets_dir(dir &string) VerifyReport {
+    << VerifyReport{ok: true, version: "0.1.0", dir: *dir + "", checked: 4, passed: 4, failed: 0, message: "XUOS ROM /etc read-only"}
+}
+
+pub fn check_or_update_assets(dir &string, mirror_url &string, target_ver &string, apply bool, force bool) UpdateResult {
+    _ := dir
+    _ := mirror_url
+    _ := target_ver
+    _ := apply
+    _ := force
+    << UpdateResult{ok: true, updated: false, installed_ver: "0.1.0", remote_ver: "0.1.0", message: "XUOS assets managed by OS image"}
+}

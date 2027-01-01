@@ -1,0 +1,53 @@
+id: org.xulang.assets
+name: Xu Shared Assets
+version: !ver 0.1.0
+schema_version: 1
+min_xu_version: 0.21.12
+file_count: 15
+total_bytes: 2440014
+files:
+  - path: "brand/logo.png"
+    sha256: "6bb31ec9207e9d8c1ef00988d80f9890c6acc244e9d7aa6f046d99b6478bb8f8"
+    size: 13046
+  - path: "brand/sponsor_qr.png"
+    sha256: "a8c4803fe0763b0f8db4ddecf25480f27ddebd2f37b421d2660bc5715e61bccf"
+    size: 93873
+  - path: "defaults/store.xun"
+    sha256: "77d5e7590410385888bc463ce51b31634c58a14ae81d252047bec415801b0f65"
+    size: 385
+  - path: "defaults/store_catalog.xun"
+    sha256: "1cb9d9b4048d427efc862eb19c585e273420383d3a4bf8bf77ac1d4fe7e99291"
+    size: 3713
+  - path: "defaults/system.xun"
+    sha256: "34a04c47473f819f2cde6315a6db6362479fba05604ff3fc12d4a0c39083e2bf"
+    size: 465
+  - path: "defaults/window_controls.conf"
+    sha256: "d0a08c96965b76fbaec2c10e88ef6d7d407e548b39aabe3774b9dcd704f1cfd4"
+    size: 66
+  - path: "fonts/FONT_LICENSE.txt"
+    sha256: "c1cc38fd397dfd4575c6d7290b3cce1ad45ba313db19d6303bedd97fd80127a2"
+    size: 459
+  - path: "fonts/cjk.ttf"
+    sha256: "65efa866d4638f9a19131f27258872c353d8d553e840c320a907026cf9d0b3ed"
+    size: 1831404
+  - path: "fonts/font.ttf"
+    sha256: "e204e9ca2b6622d68dfefe0127c22dc22f2624a6b77416c2de8afb5ef5e71374"
+    size: 96184
+  - path: "fonts/icons.ttf"
+    sha256: "56713c22e7c53120ffe7191405808c1ae924cf0293817f38331eac5b337ec9d6"
+    size: 75368
+  - path: "fonts/mono.ttf"
+    sha256: "a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f"
+    size: 273900
+  - path: "skins/aurora-grid.skin.xun"
+    sha256: "8c5c331878a6f27ed0bef06e9a3a089ed684bc74a8b226239976081ef7fd418f"
+    size: 1193
+  - path: "skins/cyber-amber.skin.xun"
+    sha256: "2c74c0daa8fc4eddfd9634e0a2591297910bcadc51ee7c2d7ebbfab78acd935e"
+    size: 1034
+  - path: "skins/sakura-glass.skin.xun"
+    sha256: "d7000b2a378d7081bbcb01e496d05dcfa41a5e7b2d750c5fd0bd99a10d5abad0"
+    size: 1044
+  - path: "tables/gbk_u16.bin"
+    sha256: "35539c4f073429f1167d22a349ef916ce431b71ea5b96381c1b7c21878cd9132"
+    size: 47880

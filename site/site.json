@@ -1,0 +1,110 @@
+{
+  "id": "assets",
+  "name": "Xu App Store & Assets",
+  "domain": "https://assets.xulang.org",
+  "repo": "https://github.com/nouoxu/assets",
+  "category": "system",
+  "status": "active",
+  "accent_dark": "#38BDF8",
+  "short_title": {
+    "en": "Xu App Store, Shared Fonts & Unified System Config",
+    "zh": "锐派应用商店、共享字体资源包与统一系统配置"
+  },
+  "eyebrow": {
+    "en": "v{{version}} · Xu SDK v{{xu_sdk}} · Bundled Shared Assets · MIT",
+    "zh": "v{{version}} · Xu SDK v{{xu_sdk}} · 内置共享资源 · MIT 协议"
+  },
+  "headline_html": {
+    "en": "Xu <span class=\"accent\">Store</span> &amp; Assets",
+    "zh": "锐派 <span class=\"accent\">商店</span> 与共享资源"
+  },
+  "tagline": {
+    "en": "Install the Xu App Store once with bundled shared fonts, skins, lookup tables, unified system settings, and the remote app catalog at assets.xulang.org/catalog.xun.",
+    "zh": "一次安装锐派应用商店，内置全部共享字体、皮肤、码表与统一系统配置，并由 assets.xulang.org/catalog.xun 实时驱动应用目录与无管理员权限安装。"
+  },
+  "og_badges": ["App Store", "Shared Fonts", "Zero Admin Win", "MIT License"],
+  "mark_path": "/assets/assets_mark.svg",
+  "favicon_path": "/assets/assets_mark.svg",
+  "extra_root_files": [
+    { "src": "defaults/store_catalog.xun", "dst": "catalog.xun" },
+    { "src": "defaults/store.xun", "dst": "store.xun" },
+    { "src": "manifest.xun", "dst": "manifest.xun" },
+    { "src": "brand/logo.png", "dst": "brand/logo.png" },
+    { "src": "brand/sponsor_qr.png", "dst": "sponsor_qr.png" },
+    { "src": "brand/sponsor_qr.png", "dst": "brand/sponsor_qr.png" }
+  ],
+  "nav": [
+    { "href": "/", "label": { "en": "Overview", "zh": "概览" } },
+    { "href": "/docs/", "label": { "en": "Docs", "zh": "文档" } },
+    { "href": "/install/", "label": { "en": "Install", "zh": "下载商店" } }
+  ],
+  "ctas": [
+    { "href": "/install/", "label": { "en": "Download Store Installer", "zh": "下载商店安装程序" } },
+    { "href": "/docs/overview/", "label": { "en": "Documentation", "zh": "阅读文档" } }
+  ],
+  "metrics": [
+    { "value": "8 Apps", "label": { "en": "Live Store Catalog", "zh": "生态应用目录" } },
+    { "value": "4 Fonts", "label": { "en": "Bundled Once & Reused", "zh": "一次安装全局复用" } },
+    { "value": "0 Admin", "label": { "en": "Per-User Windows Install", "zh": "Windows 免管理员" } },
+    { "value": "SHA-256", "label": { "en": "Verified App Installs", "zh": "全量校验安装" } }
+  ],
+  "cards": [
+    {
+      "kicker": { "en": "Bundled Resources", "zh": "商店内置资源" },
+      "title": { "en": "One Installer, Zero Duplicate Fonts", "zh": "一次安装，省去重复下载" },
+      "body_html": {
+        "en": "Every Store installer bundles <code>fonts/</code>, <code>skins/</code>, <code>tables/</code>, <code>defaults/</code>, and <code>brand/</code> so Folio, Forge, Prompt, and Horizon share one pack.",
+        "zh": "每个商店安装程序都内置 <code>fonts/</code>、<code>skins/</code>、<code>tables/</code>、<code>defaults/</code> 与 <code>brand/</code>，供归藏、天工、令台、观澜等应用直接复用。"
+      },
+      "tags": ["manifest.xun", "Fonts", "Skins"],
+      "href": "/install/"
+    },
+    {
+      "kicker": { "en": "Remote Catalog", "zh": "在线列表源" },
+      "title": { "en": "assets.xulang.org/catalog.xun", "zh": "实时刷新与校验安装" },
+      "body_html": {
+        "en": "Fetch updates from <a href=\"/catalog.xun\">/catalog.xun</a>, verify SHA-256 checksums, and install, upgrade, or uninstall apps in pure Xu with zero external dependencies.",
+        "zh": "通过 <a href=\"/catalog.xun\">/catalog.xun</a> 实时同步应用列表，使用纯 Xu 原生解压并强制校验 SHA-256，支持一键安装、更新与卸载。"
+      },
+      "tags": ["catalog.xun", "Pure Xu", "SHA-256"],
+      "href": "/docs/overview/"
+    },
+    {
+      "kicker": { "en": "Support & Feedback", "zh": "赞赏与反馈" },
+      "title": { "en": "RipeTap Sponsor QR & Email", "zh": "锐派赞赏码与反馈邮箱" },
+      "body_html": {
+        "en": "Built-in WeChat Sponsor QR (CN) and <a href=\"https://ko-fi.com/ripetap\" target=\"_blank\" rel=\"noopener noreferrer\">Ko-fi (International)</a> inside the App Store and every app's About modal. Feedback email: <a href=\"mailto:support@ripetap.com\">support@ripetap.com</a>.",
+        "zh": "商店右侧与所有应用的「关于」窗口内置锐派赞赏码（国内微信）及 <a href=\"https://ko-fi.com/ripetap\" target=\"_blank\" rel=\"noopener noreferrer\">Ko-fi（海外赞赏）</a>。客户使用反馈邮箱：<a href=\"mailto:support@ripetap.com\">support@ripetap.com</a>。"
+      },
+      "tags": ["support@ripetap.com", "Sponsor QR"],
+      "href": "/install/"
+    }
+  ],
+  "quickstart": {
+    "title": { "en": "Install Xu App Store (Bundled Shared Assets)", "zh": "安装锐派应用商店（内置共享资源）" },
+    "link": "/install/",
+    "link_label": { "en": "All Installers", "zh": "全部安装包" },
+    "lang": "sh",
+    "lines": [
+      "# macOS: Assets.app (.dmg / .pkg) or Homebrew",
+      "brew install --cask nouoxu/tap/assets",
+      "# CLI: install & refresh apps",
+      "assets store refresh && assets store install folio"
+    ]
+  },
+  "docs": [
+    { "slug": "overview", "source": "README.md", "source_zh": "README.zh-CN.md", "group": { "en": "Guide", "zh": "指南" }, "title": { "en": "Overview & Config", "zh": "概览与统一配置" }, "summary": { "en": "Shared assets layout, system.xun, store.xun, and CLI commands.", "zh": "共享资源目录、system.xun、store.xun 与命令行说明。" } },
+    { "slug": "references", "source": "REFERENCES.md", "group": { "en": "Standards", "zh": "标准" }, "title": { "en": "References & Standards", "zh": "论文与技术标准致谢" }, "summary": { "en": "SemVer 2.0.0, FIPS 180-4, RFC 1951/1952, ZIP APPNOTE, and XDG Base Dir.", "zh": "SemVer 2.0.0、FIPS 180-4、RFC 1951/1952、ZIP 规范与 XDG 标准。" } }
+  ],
+  "pages": [
+    {
+      "slug": "install",
+      "title": { "en": "Download Xu App Store", "zh": "下载锐派应用商店" },
+      "summary": { "en": "Cross-platform Xu App Store installers with bundled shared resources (zero admin required on Windows).", "zh": "内置共享资源的跨平台商店安装程序（Windows 默认免管理员安装）。" },
+      "html": {
+        "en": "<h1>Download Xu App Store</h1><p class=\"xu-hero-lead\" style=\"margin:0 0 24px;max-width:none;\">Every Store installer ships with all shared ecosystem resources bundled inside (<code>fonts/</code>, <code>skins/</code>, <code>tables/</code>, <code>defaults/</code>, <code>brand/</code>, <code>manifest.xun</code>). Windows installs per-user into <code>%LOCALAPPDATA%\\Xu\\assets</code> with <strong>no administrator rights required</strong>.</p><div class=\"table-scroll\"><table><thead><tr><th>Platform</th><th>Store Installer (Bundled Assets)</th><th>Install Location</th></tr></thead><tbody><tr><td>macOS (<code>arm64</code> / <code>x64</code>)</td><td><code>Assets-0.1.0-macos-*.dmg</code> / <code>.pkg</code></td><td><code>/Applications/Assets.app</code> (auto-syncs to <code>~/Library/Application Support/Xu/assets</code>)</td></tr><tr><td>Windows (<code>x64</code> / <code>arm64</code>)</td><td><code>Assets-0.1.0-windows-*-setup.exe</code> / <code>.zip</code></td><td><code>%LOCALAPPDATA%\\Xu\\assets</code> (non-admin <code>asInvoker</code>, Start Menu shortcut)</td></tr><tr><td>Linux (<code>x64</code> / <code>arm64</code> / <code>riscv64</code> / <code>loongarch64</code>)</td><td><code>assets-0.1.0-linux-*.tar.gz</code></td><td><code>~/.local/share/xu/assets</code> via <code>./install-desktop.sh</code></td></tr><tr><td>Resource Pack Only</td><td><code>assets-0.1.0.tar.gz</code> / <code>.tar.zst</code></td><td>SHA-256 verified shared pack for CI &amp; automated setups</td></tr></tbody></table></div><section class=\"xu-panel\" style=\"margin-top:20px;\"><div class=\"xu-panel-head\"><span>Catalog Endpoints &amp; Feedback</span><span>support@ripetap.com</span></div><pre><code>https://assets.xulang.org/catalog.xun\nhttps://assets.xulang.org/manifest.xun\nhttps://assets.xulang.org/store.xun\nhttps://assets.xulang.org/sponsor_qr.png</code></pre></section>",
+        "zh": "<h1>下载锐派应用商店</h1><p class=\"xu-hero-lead\" style=\"margin:0 0 24px;max-width:none;\">所有商店安装包均已<strong>内置完整共享资源</strong>（<code>fonts/</code>、<code>skins/</code>、<code>tables/</code>、<code>defaults/</code>、<code>brand/</code>、<code>manifest.xun</code>）。Windows 默认按当前用户安装到 <code>%LOCALAPPDATA%\\Xu\\assets</code>，<strong>无需管理员权限</strong>。</p><div class=\"table-scroll\"><table><thead><tr><th>平台</th><th>商店安装包（含共享资源）</th><th>默认安装位置</th></tr></thead><tbody><tr><td>macOS (<code>arm64</code> / <code>x64</code>)</td><td><code>Assets-0.1.0-macos-*.dmg</code> / <code>.pkg</code></td><td><code>/Applications/Assets.app</code>（首次启动自动同步至 <code>~/Library/Application Support/Xu/assets</code>）</td></tr><tr><td>Windows (<code>x64</code> / <code>arm64</code>)</td><td><code>Assets-0.1.0-windows-*-setup.exe</code> / <code>.zip</code></td><td><code>%LOCALAPPDATA%\\Xu\\assets</code>（免管理员 <code>asInvoker</code>，开始菜单快捷方式）</td></tr><tr><td>Linux (<code>x64</code> / <code>arm64</code> / <code>riscv64</code> / <code>loongarch64</code>)</td><td><code>assets-0.1.0-linux-*.tar.gz</code></td><td>执行 <code>./install-desktop.sh</code> 安装至 <code>~/.local/share/xu/assets</code></td></tr><tr><td>纯共享资源包</td><td><code>assets-0.1.0.tar.gz</code> / <code>.tar.zst</code></td><td>用于 CI 与自动化安装的 SHA-256 校验包</td></tr></tbody></table></div><section class=\"xu-panel\" style=\"margin-top:20px;\"><div class=\"xu-panel-head\"><span>在线配置源与反馈邮箱</span><span>support@ripetap.com</span></div><pre><code>https://assets.xulang.org/catalog.xun\nhttps://assets.xulang.org/manifest.xun\nhttps://assets.xulang.org/store.xun\nhttps://assets.xulang.org/sponsor_qr.png</code></pre></section>"
+      }
+    }
+  ]
+}

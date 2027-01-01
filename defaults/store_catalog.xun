@@ -1,0 +1,112 @@
+# Xu App Store bundled fallback catalog (remote: https://assets.xulang.org/catalog.xun)
+schema_version: 1
+updated_at: "2027-01-01"
+source: https://assets.xulang.org/catalog.xun
+sponsor_url: https://ko-fi.com/ripetap
+support_email: support@ripetap.com
+apps:
+  - id: org.xulang.folio
+    name: Folio
+    name_zh: 归藏
+    category: Utilities
+    version: !ver 0.1.0
+    repo: nouoxu/folio
+    bin: folio
+    archive_pattern: "{bin}-{version}-{target}.{ext}"
+    sums_file: SHA256SUMS.txt
+    homepage: https://folio.xulang.org
+    accent: 38BDF8
+    summary: File explorer with tags and FolioIdx search engine
+    summary_zh: 支持标签与 FolioIdx 搜索引擎的文件管理器
+  - id: org.xulang.forge
+    name: Forge
+    name_zh: 天工
+    category: Development
+    version: !ver 0.3.8
+    repo: nouoxu/forge
+    bin: forge
+    archive_pattern: "{bin}-{version}-{target}.{ext}"
+    sums_file: SHA256SUMS.txt
+    homepage: https://forge.xulang.org
+    accent: FB923C
+    summary: Pure-Xu cross-platform code and text editor
+    summary_zh: 纯 Xu 编写的跨平台代码与文本编辑器
+  - id: org.xulang.prompt
+    name: Prompt
+    name_zh: 令台
+    category: Development
+    version: !ver 0.3.9
+    repo: nouoxu/prompt
+    bin: prompt
+    archive_pattern: "{bin}-{version}-{target}.{ext}"
+    sums_file: SHA256SUMS.txt
+    extra_bins: xush
+    homepage: https://prompt.xulang.org
+    accent: FF385C
+    summary: GPU terminal emulator, VT500 engine and xush shell
+    summary_zh: GPU 终端模拟器、VT500 引擎与 xush Shell
+  - id: org.xulang.horizon
+    name: Horizon
+    name_zh: 观澜
+    category: Internet
+    version: !ver 0.21.4
+    repo: nouoxu/horizon
+    bin: horizon
+    archive_pattern: "{bin}-{version}-{target}.{ext}"
+    sums_file: SHA256SUMS.txt
+    homepage: https://horizon.xulang.org
+    accent: 38BDF8
+    summary: Pure-Xu web browser and embeddable WebView engine
+    summary_zh: 纯 Xu 网页浏览器与可嵌入 WebView 引擎
+  - id: org.xulang.xubox
+    name: XuBox
+    name_zh: 虚盒
+    category: System
+    version: !ver 0.3.7
+    repo: nouoxu/xubox
+    bin: xubox
+    archive_pattern: "{bin}-{version}-{target}.{ext}"
+    sums_file: SHA256SUMS.txt
+    homepage: https://xubox.xulang.org
+    accent: A78BFA
+    summary: Zero-GC single-binary container engine and micro-VMM
+    summary_zh: 零 GC 单二进制跨平台容器引擎与微虚拟机
+  - id: org.xulang.nexus
+    name: Nexus
+    name_zh: 枢链
+    category: Development
+    version: !ver 0.3.0
+    repo: nouoxu/nexus
+    bin: nexus
+    archive_pattern: "{bin}-v{version}-{target}.{ext}"
+    sums_file: SHA256SUMS.txt
+    homepage: https://nexus.xulang.org
+    accent: 34D399
+    summary: Pure-Xu 2D/3D game engine with Meshlet VisBuffer & XuScript
+    summary_zh: 纯 Xu 2D/3D 游戏引擎、Meshlet 管线与双轨脚本
+  - id: org.xulang.xum
+    name: XuM
+    name_zh: 虚媒
+    category: Utilities
+    version: !ver 0.4.0
+    repo: nouoxu/xum
+    bin: xum
+    archive_pattern: "{bin}-v{version}-{target}.{ext}"
+    sums_file: SHA256SUMS.txt
+    homepage: https://xum.xulang.org
+    accent: F472B6
+    summary: GPU-first multimedia, VFX and AI processing engine
+    summary_zh: GPU 优先跨平台音视频、滤镜与 AI 媒体引擎
+  - id: org.xulang.assets
+    name: Xu Assets & Store
+    name_zh: 锐派资源与商店
+    category: System
+    version: !ver 0.1.0
+    repo: nouoxu/assets
+    bin: assets
+    archive_pattern: "assets-{version}-{target}.{ext}"
+    sums_file: SHA256SUMS.txt
+    homepage: https://assets.xulang.org
+    accent: F59E0B
+    summary: Shared fonts, system settings, app store and brand assets
+    summary_zh: 共享字体、系统设置、应用商店与品牌资源

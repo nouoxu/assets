@@ -1,0 +1,530 @@
+@main
+
+app #assets/app
+core #assets/core
+plat #assets/platform
+#os
+
+fn print_help() {
+    println("assets v" + core.APP_VERSION + " (" + core.ASSETS_ID + ") — Unified System Config, Shared Assets & App Store")
+    println("Usage:")
+    println("  assets [--settings]              Open native System Settings GUI")
+    println("  assets --store                   Open Xu App Store (with Sponsor QR)")
+    println("  assets --sponsor [--qr|--kofi]   Open RipeTap Sponsor (QR in zh, Ko-fi otherwise)")
+    println("  assets --about                   Open About & Feedback (support@ripetap.com)")
+    println("  assets --version                 Print version")
+    println("  assets status [--json]           Show installed asset pack & config status")
+    println("  assets path                      Print active shared assets directory")
+    println("  assets sync-assets               Sync bundled shared assets into user dir")
+    println("  assets config get [key]          Read unified system.xun")
+    println("  assets config set <key> <value>  Update unified system.xun + window_controls.conf")
+    println("  assets config reset              Reset unified system.xun to defaults")
+    println("  assets store list [--json]       List Xu App Store catalog")
+    println("  assets store refresh [--url URL] Refresh catalog from assets.xulang.org")
+    println("  assets store install <id|bin> [--mirror URL]")
+    println("  assets store update [<id|bin>] [--mirror URL]")
+    println("  assets store uninstall <id|bin>")
+    println("  assets store config              Show store.xun configuration")
+    println("  assets verify [--dir <path>]     Verify SHA-256 checksums against manifest.xun")
+    println("  assets update [--check] [--version <ver>] [--mirror <url|file://...>] [--force]")
+    println("  assets --smoke                   Run self-test")
+    println("  assets --headless --mode <settings|store|sponsor> --screenshot <out.png>")
+}
+
+fn cmd_store(args &[]string, start int, json_out bool, url_ov &string, mirror_ov &string) int {
+    $sub := "list"
+    if start < args.len { sub = args[start] }
+    if sub == "config" {
+        cfg := plat.load_store_config()
+        println(core.serialize_store_config(&cfg))
+        << 0
+    }
+    if sub == "refresh" {
+        rr := plat.refresh_store_catalog(url_ov)
+        println(rr.message)
+        if rr.ok { << 0 }
+        << 1
+    }
+    if sub == "install" {
+        if start + 1 >= args.len {
+            eprintln("assets: usage: assets store install <id|bin> [--mirror URL]")
+            << 1
+        }
+        q := args[start + 1]
+        cat := plat.load_store_catalog()
+        idx := core.find_store_app(&cat, &q)
+        if idx < 0 {
+            eprintln("assets: app not found in catalog: " + q)
+            << 1
+        }
+        ir := plat.store_install_app(&cat.apps[idx], mirror_ov)
+        println(ir.message)
+        if ir.ok { << 0 }
+        << 1
+    }
+    if sub == "update" {
+        cat := plat.load_store_catalog()
+        if start + 1 < args.len && args[start + 1].len > 0 {
+            q := args[start + 1]
+            if q != "--mirror" {
+                idx := core.find_store_app(&cat, &q)
+                if idx < 0 {
+                    eprintln("assets: app not found in catalog: " + q)
+                    << 1
+                }
+                ir := plat.store_install_app(&cat.apps[idx], mirror_ov)
+                println(ir.message)
+                if ir.ok { << 0 }
+                << 1
+            }
+        }
+        ledger := plat.load_store_ledger()
+        $updated := 0
+        $failed := 0
+        for i in 0:ledger.len {
+            idx := core.find_store_app(&cat, &ledger[i].bin)
+            if idx < 0 { -> }
+            if core.compare_semver(&ledger[i].version, &cat.apps[idx].version) < 0 {
+                ir := plat.store_install_app(&cat.apps[idx], mirror_ov)
+                println(ir.message)
+                if ir.ok { updated += 1 }
+                else { failed += 1 }
+            }
+        }
+        if updated == 0 && failed == 0 { println("All Store-managed apps are up to date.") }
+        if failed == 0 { << 0 }
+        << 1
+    }
+    if sub == "uninstall" {
+        if start + 1 >= args.len {
+            eprintln("assets: usage: assets store uninstall <id|bin>")
+            << 1
+        }
+        q := args[start + 1]
+        ur := plat.store_uninstall_app(&q)
+        println(ur.message)
+        if ur.ok { << 0 }
+        << 1
+    }
+    cat := plat.load_store_catalog()
+    if json_out {
+        println(core.store_catalog_to_json(&cat))
+        << 0
+    }
+    println("Xu App Store Catalog (" + str(cat.apps.len) + " apps) — " + cat.source)
+    println("Support: " + cat.support_email)
+    for i in 0:cat.apps.len {
+        a := &cat.apps[i]
+        inst_ver := plat.store_installed_version(&a.bin)
+        $inst := "available"
+        if inst_ver.len > 0 { inst = "installed v" + inst_ver }
+        else if plat.detect_app_installed(&a.bin) { inst = "installed" }
+        println("  - " + a.name + " (" + a.name_zh + ") v" + a.version + " [" + a.category + "] " + inst)
+    }
+    << 0
+}
+
+fn cmd_status(json_out bool) int {
+    adir := plat.active_assets_dir()
+    mf := plat.load_installed_manifest(&adir)
+    cfg_path := plat.system_config_path()
+    fnames := ["fonts/font.ttf", "fonts/mono.ttf", "fonts/cjk.ttf", "fonts/icons.ttf"]
+    $found := 0
+    for i in 0:fnames.len {
+        fp := plat.plat_join(&adir, &fnames[i])
+        if plat.file_exists(&fp) { found += 1 }
+    }
+    if json_out {
+        $iv := "null"
+        if mf.valid { iv = "\"" + core.json_escape(&mf.version) + "\"" }
+        println("{\"id\":\"" + core.ASSETS_ID + "\",\"app_version\":\"" + core.APP_VERSION +
+            "\",\"installed_version\":" + iv +
+            ",\"assets_dir\":\"" + core.json_escape(&adir) +
+            "\",\"system_config\":\"" + core.json_escape(&cfg_path) +
+            "\",\"fonts_found\":" + str(found) + ",\"fonts_total\":4}")
+        << 0
+    }
+    $ver := "not installed"
+    if mf.valid { ver = "v" + mf.version }
+    println("id:            " + core.ASSETS_ID)
+    println("app_version:   v" + core.APP_VERSION)
+    println("pack_version:  " + ver)
+    println("assets_dir:    " + adir)
+    println("system_config: " + cfg_path)
+    println("fonts:         " + str(found) + "/4 present")
+    << 0
+}
+
+fn cmd_config(args &[]string, start int) int {
+    if start >= args.len {
+        println(core.serialize_system_xun(&plat.load_system_config()))
+        << 0
+    }
+    sub := args[start]
+    if sub == "get" {
+        cfg := plat.load_system_config()
+        if start + 1 >= args.len {
+            println(core.serialize_system_xun(&cfg))
+            << 0
+        }
+        k := args[start + 1]
+        v := core.config_get(&cfg, &k)
+        if v.len == 0 {
+            eprintln("assets: unknown config key: " + k)
+            << 1
+        }
+        println(v)
+        << 0
+    }
+    if sub == "set" {
+        if start + 2 >= args.len {
+            eprintln("assets: usage: assets config set <key> <value>")
+            << 1
+        }
+        k := args[start + 1]
+        v := args[start + 2]
+        $cfg := plat.load_system_config()
+        if !core.config_set($&cfg, &k, &v) {
+            eprintln("assets: invalid key or value: " + k + "=" + v)
+            << 1
+        }
+        if !plat.save_system_config(&cfg) {
+            eprintln("assets: failed to write " + plat.system_config_path())
+            << 1
+        }
+        println(k + "=" + core.config_get(&cfg, &k))
+        << 0
+    }
+    if sub == "reset" {
+        cfg := core.default_system_config()
+        if !plat.save_system_config(&cfg) {
+            eprintln("assets: failed to reset " + plat.system_config_path())
+            << 1
+        }
+        println("Reset " + plat.system_config_path())
+        << 0
+    }
+    eprintln("assets: unknown config subcommand: " + sub)
+    << 1
+}
+
+fn run_smoke() int {
+    $cfg := core.default_system_config()
+    if !core.config_set($&cfg, &"theme", &"light") { << 1 }
+    if !core.config_set($&cfg, &"accent", &"#FB923C") { << 1 }
+    if !core.config_set($&cfg, &"font_size", &"16") { << 1 }
+    raw := core.serialize_system_xun(&cfg)
+    cfg2 := core.parse_system_xun(&raw)
+    if cfg2.theme != "light" || cfg2.accent != "FB923C" || cfg2.font_size != 16 {
+        eprintln("[XU-ASSETS] FAIL config roundtrip")
+        << 1
+    }
+    if core.compare_semver(&"0.1.0", &"0.2.0") >= 0 { << 1 }
+    if core.compare_semver(&"v0.2.0", &"0.1.9") <= 0 { << 1 }
+    if core.compare_semver(&"0.1.0", &"0.1.0") != 0 { << 1 }
+    // Verify store config & catalog parsing + sponsor QR PNG
+    scfg := core.default_store_config()
+    sraw := core.serialize_store_config(&scfg)
+    scfg2 := core.parse_store_config(&sraw)
+    if scfg2.catalog_url != core.DEFAULT_STORE_CATALOG_URL || scfg2.support_email != core.SUPPORT_EMAIL {
+        eprintln("[XU-ASSETS] FAIL store config roundtrip")
+        << 1
+    }
+    cat_raw := plat.read_asset_bytes("defaults/store_catalog.xun")
+    cat := core.parse_store_catalog(&cat_raw)
+    if cat.apps.len < 4 {
+        eprintln("[XU-ASSETS] FAIL store catalog parse len=" + str(cat.apps.len))
+        << 1
+    }
+    $st := app.init_state()
+    if st.sponsor_qr.width != 512 || st.sponsor_qr.height != 512 {
+        eprintln("[XU-ASSETS] FAIL sponsor_qr.png dimensions " + str(st.sponsor_qr.width) + "x" + str(st.sponsor_qr.height))
+        << 1
+    }
+    $c := plat.new_canvas(app.WIN_W, app.WIN_H) >>> (err) {
+        eprintln("[XU-ASSETS] FAIL canvas: " + err.msg())
+        << 1
+    }
+    st.cfg.theme = "dark"
+    st.section = app.SECT_APPEARANCE
+    app.render_settings($&c, &st)
+    h1 := c.fnv_hash()
+    st.cfg.theme = "light"
+    app.render_settings($&c, &st)
+    h2 := c.fnv_hash()
+    st.cfg.theme = "dark"
+    st.section = app.SECT_STORE
+    app.render_settings($&c, &st)
+    h_store := c.fnv_hash()
+    $cs := plat.new_canvas(app.SPONSOR_W, app.SPONSOR_H) >>> (err) {
+        eprintln("[XU-ASSETS] FAIL sponsor canvas: " + err.msg())
+        << 1
+    }
+    app.render_sponsor_window($&cs, &st)
+    h_spon := cs.fnv_hash()
+    if h1 == u64(0) || h2 == u64(0) || h_store == u64(0) || h_spon == u64(0) || h1 == h2 || h1 == h_store {
+        eprintln("[XU-ASSETS] FAIL render hash")
+        << 1
+    }
+    adir := plat.active_assets_dir()
+    vr := plat.verify_assets_dir(&adir)
+    println("[XU-ASSETS] OK ver=" + core.APP_VERSION + " fonts_ok=" + str(c.fonts_ok) + " qr=" + str(st.sponsor_qr.width) + "x" + str(st.sponsor_qr.height) + " apps=" + str(cat.apps.len) + " verify=" + str(vr.ok) + " h1=" + str(h1) + " h2=" + str(h2) + " h_store=" + str(h_store))
+    << 0
+}
+
+fn run_sponsor_gui() int {
+    $st := app.init_state()
+    $win := plat.desktop_open("RipeTap Sponsor · 锐派赞赏码", app.SPONSOR_W, app.SPONSOR_H)
+    if !win.active {
+        println("Support RipeTap: " + core.SUPPORT_EMAIL)
+        << 1
+    }
+    $c := plat.new_canvas(app.SPONSOR_W, app.SPONSOR_H) >>> (err) {
+        eprintln("assets: canvas failed: " + err.msg())
+        << 1
+    }
+    app.render_sponsor_window($&c, &st)
+    plat.desktop_present(&win, &c)
+    while win.active {
+        ev := plat.desktop_poll($&win)
+        if ev.kind == plat.EV_CLOSE { <- }
+        if ev.kind == plat.EV_CLICK {
+            _ := app.handle_sponsor_window_click($&st, ev.x, ev.y, app.SPONSOR_W, app.SPONSOR_H)
+        }
+    }
+    plat.desktop_close($&win)
+    << 0
+}
+
+fn run_gui(init_sect int, open_about bool, win_title string) int {
+    $st := app.init_state()
+    st.section = init_sect
+    st.about_modal = open_about
+    $win := plat.desktop_open(win_title, app.WIN_W, app.WIN_H)
+    if !win.active {
+        _ := cmd_status(false)
+        << 1
+    }
+    $c := plat.new_canvas(app.WIN_W, app.WIN_H) >>> (err) {
+        eprintln("assets: canvas failed: " + err.msg())
+        << 1
+    }
+    app.render_settings($&c, &st)
+    plat.desktop_present(&win, &c)
+    while win.active {
+        ev := plat.desktop_poll($&win)
+        if ev.kind == plat.EV_CLOSE { <- }
+        if ev.kind == plat.EV_MOVE {
+            app.handle_move($&st, ev.x, ev.y)
+            app.render_settings($&c, &st)
+            plat.desktop_present(&win, &c)
+        } else if ev.kind == plat.EV_CLICK {
+            app.handle_click($&st, ev.x, ev.y)
+            if st.req_close { <- }
+            if st.req_min {
+                plat.desktop_minimize(&win)
+                st.req_min = false
+            }
+            if st.req_max {
+                st.window_maximized = plat.desktop_toggle_maximize(&win)
+                st.req_max = false
+            }
+            if st.req_drag {
+                plat.desktop_begin_drag(&win)
+                st.req_drag = false
+            }
+            app.render_settings($&c, &st)
+            plat.desktop_present(&win, &c)
+        } else if ev.kind == plat.EV_KEY && ev.key == 27 && st.about_modal {
+            st.about_modal = false
+            st.sponsor_popup = false
+            app.render_settings($&c, &st)
+            plat.desktop_present(&win, &c)
+        } else {
+            plat.desktop_sleep_ms(8)
+        }
+    }
+    plat.desktop_close($&win)
+    << 0
+}
+
+fn main() int {
+    args := os.args()
+    $i := 1
+    $headless := false
+    $screenshot := ""
+    $theme_ov := ""
+    $mode := "settings"
+    $section_ov := -1
+    $check_only := false
+    $force := false
+    $target_ver := ""
+    $mirror := ""
+    $url_ov := ""
+    $verify_dir := ""
+    $json_out := false
+    $force_qr := false
+    $cmd := ""
+    $cmd_start := -1
+
+    while i < args.len {
+        a := args[i]
+        if a == "--help" || a == "-h" {
+            print_help()
+            << 0
+        } else if (a == "--version" && cmd != "update") || a == "-v" {
+            println("assets " + core.APP_VERSION + " (" + core.ASSETS_ID + ")")
+            << 0
+        } else if a == "--settings" || a == "--gui" {
+            cmd = "gui"
+        } else if a == "--store" {
+            cmd = "store-gui"
+            mode = "store"
+        } else if a == "--sponsor" {
+            cmd = "sponsor-gui"
+            mode = "sponsor"
+        } else if a == "--qr" {
+            force_qr = true
+        } else if a == "--kofi" {
+            cmd = "sponsor-kofi"
+        } else if a == "--about" {
+            cmd = "about-gui"
+            mode = "about"
+        } else if a == "--smoke" {
+            rc := run_smoke() >>> (err) {
+                eprintln("[XU-ASSETS] ERROR: " + err.msg())
+                << 1
+            }
+            << rc
+        } else if a == "--headless" {
+            headless = true
+        } else if a == "--mode" && i + 1 < args.len {
+            i += 1
+            mode = args[i]
+        } else if a == "--screenshot" && i + 1 < args.len {
+            i += 1
+            screenshot = args[i]
+        } else if a == "--theme" && i + 1 < args.len {
+            i += 1
+            theme_ov = args[i]
+        } else if a == "--section" && i + 1 < args.len {
+            i += 1
+            section_ov = core.parse_int_basic(&args[i], 0)
+        } else if a == "--check" {
+            check_only = true
+        } else if a == "--force" {
+            force = true
+        } else if a == "--json" {
+            json_out = true
+        } else if (a == "--version" || a == "--to") && cmd == "update" && i + 1 < args.len {
+            i += 1
+            target_ver = args[i]
+        } else if a == "--mirror" && i + 1 < args.len {
+            i += 1
+            mirror = args[i]
+        } else if a == "--url" && i + 1 < args.len {
+            i += 1
+            url_ov = args[i]
+        } else if a == "--dir" && i + 1 < args.len {
+            i += 1
+            verify_dir = args[i]
+        } else if cmd.len == 0 {
+            cmd = a
+            cmd_start = i + 1
+            if cmd == "config" {
+                << cmd_config(&args, i + 1)
+            }
+        }
+        i += 1
+    }
+
+    if headless || screenshot.len > 0 {
+        $st := app.init_state()
+        if theme_ov.len > 0 { _ := core.config_set($&st.cfg, &"theme", &theme_ov) }
+        if mode == "sponsor" {
+            $cs := plat.new_canvas(app.SPONSOR_W, app.SPONSOR_H) >>> (err) {
+                eprintln("assets: canvas failed: " + err.msg())
+                << 1
+            }
+            app.render_sponsor_window($&cs, &st)
+            if screenshot.len > 0 {
+                if !plat.save_canvas_png(&cs, screenshot) { << 1 }
+                println("Saved screenshot: " + screenshot)
+            }
+            << 0
+        }
+        if mode == "store" { st.section = app.SECT_STORE }
+        else if mode == "about" {
+            st.section = app.SECT_STORE
+            st.about_modal = true
+        } else { st.section = app.SECT_APPEARANCE }
+        if section_ov >= 0 { st.section = core.clamp_i(section_ov, 0, 5) }
+        $c := plat.new_canvas(app.WIN_W, app.WIN_H) >>> (err) {
+            eprintln("assets: canvas failed: " + err.msg())
+            << 1
+        }
+        app.render_settings($&c, &st)
+        if screenshot.len > 0 {
+            if !plat.save_canvas_png(&c, screenshot) { << 1 }
+            println("Saved screenshot: " + screenshot)
+        }
+        << 0
+    }
+
+    if cmd == "store" { << cmd_store(&args, cmd_start, json_out, &url_ov, &mirror) }
+    if cmd == "sync-assets" {
+        if plat.sync_bundled_assets_to_shared() {
+            println("Synced shared assets to " + plat.shared_assets_dir_default())
+            << 0
+        }
+        eprintln("assets: failed to sync shared assets")
+        << 1
+    }
+    if cmd == "status" { << cmd_status(json_out) }
+    if cmd == "path" {
+        println(plat.active_assets_dir())
+        << 0
+    }
+    if cmd == "verify" {
+        $d := verify_dir
+        if d.len == 0 { d = plat.active_assets_dir() }
+        vr := plat.verify_assets_dir(&d)
+        println(vr.message + " [" + vr.dir + "]")
+        if vr.ok { << 0 }
+        << 1
+    }
+    if cmd == "update" {
+        $d := verify_dir
+        if d.len == 0 { d = plat.shared_assets_dir_default() }
+        ur := plat.check_or_update_assets(&d, &mirror, &target_ver, !check_only, force)
+        println(ur.message)
+        if ur.ok { << 0 }
+        << 1
+    }
+    if cmd == "sponsor-kofi" {
+        scfg := plat.load_store_config()
+        u := scfg.sponsor_url + ""
+        println(u)
+        if plat.open_external_url(&u) { << 0 }
+        << run_sponsor_gui()
+    }
+    if cmd == "sponsor-gui" {
+        if !force_qr {
+            cfg := plat.load_system_config()
+            low_loc := core.to_lower_ascii(&cfg.locale)
+            if low_loc != "zh" && !(low_loc.len >= 3 && low_loc[0:3] == "zh-") {
+                scfg := plat.load_store_config()
+                u := scfg.sponsor_url + ""
+                if plat.open_external_url(&u) {
+                    println("Opened " + u)
+                    << 0
+                }
+            }
+        }
+        << run_sponsor_gui()
+    }
+    if cmd == "gui" { << run_gui(app.SECT_APPEARANCE, false, "Assets · 系统设置") }
+    if cmd == "store-gui" { << run_gui(app.SECT_STORE, false, "Assets · 锐派商店") }
+    if cmd == "about-gui" { << run_gui(app.SECT_STORE, true, "About Assets · support@ripetap.com") }
+    << run_gui(app.SECT_STORE, false, "Assets · 锐派商店")
+}

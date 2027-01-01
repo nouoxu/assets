@@ -1,0 +1,48 @@
+@assets/platform
+$xuos
+
+pub const EV_NONE = 0
+pub const EV_CLOSE = 1
+pub const EV_CLICK = 2
+pub const EV_KEY = 3
+pub const EV_MOVE = 4
+
+pub struct UiEvent {
+    pub kind int
+    pub x int
+    pub y int
+    pub key int
+}
+
+pub struct DesktopWin {
+    pub active bool
+}
+
+pub fn desktop_win_empty() DesktopWin { << DesktopWin{active: false} }
+pub fn desktop_sleep_ms(ms int) { _ := ms }
+pub fn desktop_open(title string, w int, h int) DesktopWin {
+    _ := title
+    _ := w
+    _ := h
+    << DesktopWin{active: false}
+}
+pub fn desktop_minimize(d &DesktopWin) { _ := d }
+pub fn desktop_toggle_maximize(d &DesktopWin) bool {
+    _ := d
+    << false
+}
+pub fn desktop_begin_drag(d &DesktopWin) { _ := d }
+pub fn desktop_present(d &DesktopWin, c &Canvas) {
+    _ := d
+    _ := c
+}
+pub fn desktop_poll(d $&DesktopWin) UiEvent {
+    _ := d
+    << UiEvent{kind: EV_NONE, x: 0, y: 0, key: 0}
+}
+pub fn desktop_close(d $&DesktopWin) { d.active = false }
+pub fn save_canvas_png(c &Canvas, path string) bool {
+    _ := c
+    _ := path
+    << false
+}

@@ -1,0 +1,126 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: assets-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  verify-and-cross:
+    name: Manifest, Layering & Cross Check
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify manifest, layering, and git hygiene
+        run: |
+          python3 scripts/verify.py
+          python3 scripts/check_layering.py
+          python3 scripts/check_git_hygiene.py
+      - name: Cache Xu SDK
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/xu-sdk
+          key: assets-sdk-linux-x64-${{ hashFiles('xu.xun') }}
+      - name: Install pinned Xu SDK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/install_xu_sdk.py --target linux-x64 --dest "${{ runner.temp }}/xu-sdk" --github-env
+      - name: Cross-check all targets
+        run: |
+          for target in macos-arm64 macos-x64 linux-x64 linux-arm64 linux-riscv64 linux-loongarch64 windows-x64 windows-arm64 xuos-x64 xuos-arm64; do
+            echo "=== check $target ==="
+            "$XU" check --target="$target" .
+          done
+
+  build-and-test:
+    name: Build, Test & Package (${{ matrix.target }})
+    needs: verify-and-cross
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: macos-arm64
+            os: macos-latest
+            ext: ""
+          - target: linux-x64
+            os: ubuntu-24.04
+            ext: ""
+          - target: windows-x64
+            os: windows-2022
+            ext: ".exe"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Python3 & MinGW setup [Windows]
+        if: runner.os == 'Windows'
+        run: |
+          if ! command -v python3 >/dev/null 2>&1; then
+            PY_BIN="$(command -v python)"
+            cp "$PY_BIN" "$(dirname "$PY_BIN")/python3.exe"
+          fi
+          for cand in "/c/msys64/mingw64/bin" "/c/ProgramData/mingw64/mingw64/bin"; do
+            if [ -x "$cand/gcc.exe" ]; then echo "$cand" >> "$GITHUB_PATH"; break; fi
+          done
+      - name: Cache Xu SDK
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/xu-sdk
+          key: assets-sdk-${{ matrix.target }}-${{ hashFiles('xu.xun') }}
+      - name: Install pinned Xu SDK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/install_xu_sdk.py --target "${{ matrix.target }}" --dest "${{ runner.temp }}/xu-sdk" --github-env
+      - name: Build, smoke, test & package
+        run: |
+          mkdir -p build dist/staged
+          EXTRA_FLAGS=()
+          if [[ "${{ matrix.target }}" == windows-* ]]; then EXTRA_FLAGS=(--icon assets/Assets.ico); fi
+          "$XU" build --target="${{ matrix.target }}" "${EXTRA_FLAGS[@]}" . -o "build/assets${{ matrix.ext }}"
+          "./build/assets${{ matrix.ext }}" --smoke
+          "$XU" run tests/store_install_test.xu
+          case "${{ matrix.target }}" in
+            macos-*) python3 scripts/package.py --target "${{ matrix.target }}" --bin "build/assets" --out-dir dist/staged --archive --macos-app ;;
+            windows-*) python3 scripts/package.py --target "${{ matrix.target }}" --bin "build/assets.exe" --out-dir dist/staged --archive --windows-installer ;;
+            *) python3 scripts/package.py --target "${{ matrix.target }}" --bin "build/assets" --out-dir dist/staged --archive ;;
+          esac
+      - name: Verify non-admin Windows Store installer bundles shared resources [Windows]
+        if: runner.os == 'Windows'
+        run: |
+          SETUP_EXE="$(ls dist/staged/Assets-*-${{ matrix.target }}-setup.exe | head -n 1)"
+          INST_POSIX="$RUNNER_TEMP/assets-inst"
+          INST_WIN="$(cygpath -w "$INST_POSIX")"
+          rm -rf "$INST_POSIX"
+          cp "$SETUP_EXE" "$RUNNER_TEMP/store-setup.exe"
+          MSYS_NO_PATHCONV=1 "$RUNNER_TEMP/store-setup.exe" --yes --current-user --prefix "$INST_WIN" --no-modify-path --no-shortcuts
+          test -f "$INST_POSIX/assets.exe"
+          test -f "$INST_POSIX/brand/logo.png"
+          test -f "$INST_POSIX/manifest.xun"
+          test -f "$INST_POSIX/fonts/font.ttf"
+          test -f "$INST_POSIX/brand/sponsor_qr.png"
+          MSYS_NO_PATHCONV=1 "$RUNNER_TEMP/store-setup.exe" --uninstall --yes --prefix "$INST_WIN" --no-modify-path --no-shortcuts
+          test ! -d "$INST_POSIX"

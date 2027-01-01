@@ -1,0 +1,60 @@
+@assets/platform
+$xuos
+
+core #assets/core
+
+pub struct StoreRefreshResult {
+    pub ok bool
+    pub source string
+    pub app_count int
+    pub message string
+}
+
+pub fn store_config_path() string { << "/tmp/xu/store.xun" }
+pub fn store_catalog_cache_path() string { << "/tmp/xu/store_catalog.xun" }
+
+pub fn load_store_config() core.StoreConfig {
+    raw_t := try_read("/tmp/xu/store.xun", "")
+    if raw_t.len > 0 { << core.parse_store_config(&raw_t) }
+    raw_e := try_read("/etc/xu/store.xun", "")
+    if raw_e.len > 0 { << core.parse_store_config(&raw_e) }
+    << core.default_store_config()
+}
+
+pub fn save_store_config(cfg &core.StoreConfig) bool {
+    << atomic_write("/tmp/xu/store.xun", core.serialize_store_config(cfg))
+}
+
+pub fn load_store_catalog() core.StoreCatalog {
+    raw_t := try_read("/tmp/xu/store_catalog.xun", "")
+    if raw_t.len > 0 {
+        c := core.parse_store_catalog(&raw_t)
+        if c.apps.len > 0 { << c }
+    }
+    raw_e := try_read("/etc/xu/store_catalog.xun", "")
+    if raw_e.len > 0 {
+        c := core.parse_store_catalog(&raw_e)
+        if c.apps.len > 0 { << c }
+    }
+    << core.default_store_catalog()
+}
+
+pub fn refresh_store_catalog(url_override &string) StoreRefreshResult {
+    _ := url_override
+    << StoreRefreshResult{ok: false, source: core.DEFAULT_STORE_CATALOG_URL, app_count: 0, message: "XUOS offline catalog (/etc/xu/store_catalog.xun)"}
+}
+
+pub fn detect_app_installed(bin_name &string) bool {
+    _ := bin_name
+    << false
+}
+
+pub fn launch_store_app(bin_name &string) bool {
+    _ := bin_name
+    << false
+}
+
+pub fn open_external_url(url &string) bool {
+    _ := url
+    << false
+}

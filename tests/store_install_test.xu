@@ -1,0 +1,205 @@
+@main
+
+core #assets/core
+plat #assets/platform
+#archive/tar
+#archive/zip
+#compress/gzip
+#crypto/sha256
+#os
+#strings
+
+struct T {
+    pass int
+    fail int
+}
+
+fn assert_true(t $&T, cond bool, msg string) {
+    if cond { t.pass += 1 }
+    else {
+        t.fail += 1
+        eprintln("FAIL: " + msg)
+    }
+}
+
+fn assert_eq_s(t $&T, got string, want string, msg string) {
+    if got == want { t.pass += 1 }
+    else {
+        t.fail += 1
+        eprintln("FAIL: " + msg + " (got='" + got + "' want='" + want + "')")
+    }
+}
+
+fn build_test_tar_gz(dir_prefix string, bin_name string, body string) string {
+    $tw := tar.new_writer()
+    nm1 := dir_prefix + "/" + bin_name
+    nm2 := dir_prefix + "/README.md"
+    readme := "# test app\n"
+    _ := tw.write_file(&nm1, &body, 493) >>> (err) {
+        _ := err
+        << ""
+    }
+    _ := tw.write_file(&nm2, &readme, 420) >>> (err) {
+        _ := err
+        << ""
+    }
+    _ := tw.close() >>> (err) {
+        _ := err
+        << ""
+    }
+    raw := tw.bytes()
+    << gzip.compress(&raw) >>> (err) {
+        _ := err
+        << ""
+    }
+}
+
+fn build_test_zip(dir_prefix string, bin_name string, body string) string {
+    $zw := zip.new_writer()
+    nm1 := dir_prefix + "/" + bin_name
+    nm2 := dir_prefix + "/README.md"
+    readme := "# zip test app\n"
+    _ := zw.write_file_deflate(&nm1, &body) >>> (err) {
+        _ := err
+        << ""
+    }
+    _ := zw.write_file_deflate(&nm2, &readme) >>> (err) {
+        _ := err
+        << ""
+    }
+    _ := zw.close() >>> (err) {
+        _ := err
+        << ""
+    }
+    << zw.bytes()
+}
+
+fn main() int {
+    $t := T{pass: 0, fail: 0}
+    // 1. Catalog parsing & archive pattern rendering
+    cat_raw := os.read("defaults/store_catalog.xun") >>> (err) {
+        eprintln("cannot read defaults/store_catalog.xun: " + err.msg())
+        << 1
+    }
+    cat := core.parse_store_catalog(&cat_raw)
+    assert_true($&t, cat.apps.len == 8, "catalog should have 8 apps")
+    assert_eq_s($&t, cat.sponsor_url + "", "https://ko-fi.com/ripetap", "catalog sponsor_url parsed")
+    scfg_raw := os.read("defaults/store.xun") >>> (err) {
+        eprintln("cannot read defaults/store.xun: " + err.msg())
+        << 1
+    }
+    scfg := core.parse_store_config(&scfg_raw)
+    assert_eq_s($&t, scfg.sponsor_url + "", "https://ko-fi.com/ripetap", "store.xun sponsor_url parsed")
+
+    nex_i := core.find_store_app(&cat, &"nexus")
+    assert_true($&t, nex_i >= 0, "find nexus in catalog")
+    if nex_i >= 0 {
+        assert_eq_s($&t, cat.apps[nex_i].version + "", "0.3.0", "nexus version synced")
+        assert_eq_s($&t, core.render_archive_name(&cat.apps[nex_i], &"macos-arm64", &"tar.gz"), "nexus-v0.3.0-macos-arm64.tar.gz", "nexus archive pattern with v prefix")
+    }
+    frg_i := core.find_store_app(&cat, &"org.xulang.forge")
+    assert_true($&t, frg_i >= 0, "find forge by id")
+    if frg_i >= 0 {
+        assert_eq_s($&t, core.render_archive_name(&cat.apps[frg_i], &"windows-x64", &"zip"), "forge-0.3.8-windows-x64.zip", "forge windows zip pattern")
+    }
+    prm_i := core.find_store_app(&cat, &"prompt")
+    assert_true($&t, prm_i >= 0, "find prompt")
+    if prm_i >= 0 {
+        assert_eq_s($&t, cat.apps[prm_i].extra_bins + "", "xush", "prompt extra_bins == xush")
+    }
+    xb_i := core.find_store_app(&cat, &"xubox")
+    assert_true($&t, xb_i >= 0, "find xubox")
+    if xb_i >= 0 { assert_eq_s($&t, cat.apps[xb_i].version + "", "0.3.7", "xubox version synced") }
+    xm_i := core.find_store_app(&cat, &"xum")
+    assert_true($&t, xm_i >= 0, "find xum")
+    if xm_i >= 0 { assert_eq_s($&t, cat.apps[xm_i].version + "", "0.4.0", "xum version synced") }
+
+    // 2. Setup isolated temp sandbox
+    base := os.mkdir_temp("", "assets-test-") >>> (err) {
+        eprintln("mkdir_temp failed: " + err.msg())
+        << 1
+    }
+    mirror := base + "/mirror"
+    apps := base + "/apps"
+    bins := base + "/bin"
+    cfg_dir := base + "/cfg"
+    ledger := cfg_dir + "/store_installed.xun"
+    assets_d := base + "/shared_assets"
+    os.mkdir_all(mirror + "") >>> (err) { << 1 }
+    os.mkdir_all(cfg_dir + "") >>> (err) { << 1 }
+
+    _ := os.setenv("XU_STORE_APPS_DIR", apps + "") >>> (err) { << 1 }
+    _ := os.setenv("XU_STORE_BIN_DIR", bins + "") >>> (err) { << 1 }
+    _ := os.setenv("XU_STORE_LEDGER", ledger + "") >>> (err) { << 1 }
+    _ := os.setenv("XU_ASSETS_DIR", assets_d + "") >>> (err) { << 1 }
+    _ := os.setenv("XU_SYSTEM_CONFIG", cfg_dir + "/system.xun") >>> (err) { << 1 }
+
+    // 3. Offline file:// .tar.gz install + SHA-256 verification + strip top dir
+    target := plat.host_target_id()
+    arch_name := "dummyapp-0.2.0-" + target + ".tar.gz"
+    tgz := build_test_tar_gz("dummyapp-0.2.0-" + target, "dummyapp", "#!/bin/sh\necho ok\n")
+    assert_true($&t, tgz.len > 0, "built test tar.gz")
+    sum := sha256.sum256(tgz + "")
+    os.write(mirror + "/" + arch_name, tgz + "") >>> (err) { << 1 }
+    os.write(mirror + "/SHA256SUMS.txt", sum + "  " + arch_name + "\n") >>> (err) { << 1 }
+
+    entry := core.StoreAppEntry{
+        id: "org.xulang.dummy", name: "DummyApp", name_zh: "测试",
+        category: "Utilities", version: "0.2.0", repo: "nouoxu/dummy",
+        bin: "dummyapp", archive_pattern: "{bin}-{version}-{target}.{ext}",
+        sums_file: "SHA256SUMS.txt", extra_bins: "", homepage: "https://assets.xulang.org",
+        accent: "38BDF8", summary: "test", summary_zh: "测试"
+    }
+    m_url := "file://" + mirror
+    ir := plat.store_install_app(&entry, &m_url)
+    assert_true($&t, ir.ok, "offline tar.gz install ok: " + ir.message)
+    assert_true($&t, plat.detect_app_installed(&"dummyapp"), "dummyapp detected installed")
+    assert_eq_s($&t, plat.store_installed_version(&"dummyapp"), "0.2.0", "ledger records 0.2.0")
+    assert_true($&t, plat.file_exists(&(apps + "/dummyapp/dummyapp")), "top-level dir stripped on tar.gz extract")
+    assert_true($&t, plat.file_exists(&(bins + "/dummyapp")), "symlink created in bin dir")
+
+    // 4. ZIP extraction test (Windows package code path)
+    zbytes := build_test_zip("winapp-1.0.0-windows-x64", "winapp.exe", "MZTEST")
+    assert_true($&t, zbytes.len > 0, "built test deflate zip")
+    zstage := base + "/zip_stage"
+    os.mkdir_all(zstage + "") >>> (err) { << 1 }
+    assert_true($&t, plat.extract_app_archive(&zbytes, true, &zstage), "pure-Xu deflate zip extract ok")
+    assert_true($&t, plat.file_exists(&(zstage + "/winapp.exe")), "top-level dir stripped on zip extract")
+    assert_eq_s($&t, plat.try_read(zstage + "/winapp.exe", ""), "MZTEST", "zip extracted bytes exact match")
+
+    // 5. SHA-256 tamper rejection
+    bad_name := "badapp-0.1.0-" + target + ".tar.gz"
+    os.write(mirror + "/" + bad_name, tgz + "") >>> (err) { << 1 }
+    os.write(mirror + "/SHA256SUMS.txt", "0000000000000000000000000000000000000000000000000000000000000000  " + bad_name + "\n") >>> (err) { << 1 }
+    bad_entry := core.StoreAppEntry{
+        id: "org.xulang.bad", name: "BadApp", name_zh: "坏",
+        category: "Utilities", version: "0.1.0", repo: "nouoxu/bad",
+        bin: "badapp", archive_pattern: "{bin}-{version}-{target}.{ext}",
+        sums_file: "SHA256SUMS.txt", extra_bins: "", homepage: "https://assets.xulang.org",
+        accent: "38BDF8", summary: "bad", summary_zh: "坏"
+    }
+    br := plat.store_install_app(&bad_entry, &m_url)
+    assert_true($&t, !br.ok, "tampered archive rejected")
+    assert_true($&t, strings.index_of(&br.message, "SHA-256 mismatch") >= 0, "mismatch message present: " + br.message)
+    assert_true($&t, !plat.file_exists(&(apps + "/badapp/badapp")), "no broken install left behind")
+
+    // 6. Uninstall & refuse deleting assets
+    ref := plat.store_uninstall_app(&"assets")
+    assert_true($&t, !ref.ok, "refuse uninstalling shared assets")
+    ur := plat.store_uninstall_app(&"dummyapp")
+    assert_true($&t, ur.ok, "uninstall dummyapp ok: " + ur.message)
+    assert_true($&t, !plat.file_exists(&(apps + "/dummyapp/dummyapp")), "app dir removed on uninstall")
+    assert_true($&t, !plat.file_exists(&(bins + "/dummyapp")), "bin link removed on uninstall")
+    assert_eq_s($&t, plat.store_installed_version(&"dummyapp"), "", "ledger cleared on uninstall")
+
+    // 7. Existing user system.xun preserved when syncing defaults
+    os.write(cfg_dir + "/system.xun", "theme: light\naccent: FB923C\n") >>> (err) { << 1 }
+    _ := plat.sync_bundled_assets_to_shared()
+    kept_cfg := plat.try_read(cfg_dir + "/system.xun", "")
+    assert_true($&t, strings.index_of(&kept_cfg, "theme: light") >= 0, "existing system.xun preserved")
+
+    _ := os.remove_all(base + "") >>> (err) { << 0 }
+    println("store_install_test: pass=" + str(t.pass) + " fail=" + str(t.fail))
+    if t.fail > 0 { << 1 }
+    << 0
+}

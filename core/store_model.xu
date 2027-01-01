@@ -1,0 +1,431 @@
+@assets/core
+
+#strings
+
+pub const SUPPORT_EMAIL = "support@ripetap.com"
+pub const DEFAULT_STORE_CATALOG_URL = "https://assets.xulang.org/catalog.xun"
+pub const DEFAULT_ASSETS_BASE_URL = "https://assets.xulang.org"
+pub const SPONSOR_QR_REL = "brand/sponsor_qr.png"
+pub const SPONSOR_KOFI_URL = "https://ko-fi.com/ripetap"
+
+pub struct StoreConfig {
+    pub schema_version int
+    pub catalog_url string
+    pub assets_base_url string
+    pub channel string
+    pub auto_refresh bool
+    pub refresh_interval_hours int
+    pub verify_sha256 bool
+    pub sponsor_qr_asset string
+    pub sponsor_url string
+    pub support_email string
+}
+
+pub struct StoreAppEntry {
+    pub id string
+    pub name string
+    pub name_zh string
+    pub category string
+    pub version string
+    pub repo string
+    pub bin string
+    pub archive_pattern string
+    pub sums_file string
+    pub extra_bins string
+    pub homepage string
+    pub accent string
+    pub summary string
+    pub summary_zh string
+}
+
+pub struct StoreInstalledEntry {
+    pub id string
+    pub bin string
+    pub version string
+    pub install_dir string
+    pub bin_link string
+}
+
+pub struct StoreCatalog {
+    pub schema_version int
+    pub updated_at string
+    pub source string
+    pub sponsor_url string
+    pub support_email string
+    pub apps []StoreAppEntry
+}
+
+pub fn default_store_config() StoreConfig {
+    << StoreConfig{
+        schema_version: 1,
+        catalog_url: DEFAULT_STORE_CATALOG_URL,
+        assets_base_url: DEFAULT_ASSETS_BASE_URL,
+        channel: "stable",
+        auto_refresh: true,
+        refresh_interval_hours: 12,
+        verify_sha256: true,
+        sponsor_qr_asset: SPONSOR_QR_REL,
+        sponsor_url: SPONSOR_KOFI_URL,
+        support_email: SUPPORT_EMAIL
+    }
+}
+
+fn clean_xun_val(raw &string) string {
+    $v := strings.trim_space(raw)
+    if strings.has_prefix(&v, "!ver ") { v = strings.trim_space(&v[5:v.len]) }
+    else if strings.has_prefix(&v, "!b ") { v = strings.trim_space(&v[3:v.len]) }
+    if v.len >= 2 && (v[0] & 255) == 34 && (v[v.len - 1] & 255) == 34 {
+        v = v[1 : v.len - 1]
+    }
+    << v
+}
+
+fn parse_bool_str(v &string, fallback bool) bool {
+    low := to_lower_ascii(v)
+    if low == "true" || low == "1" || low == "yes" { << true }
+    if low == "false" || low == "0" || low == "no" { << false }
+    << fallback
+}
+
+fn split_kv_colon_or_eq(line &string, out_k $&string, out_v $&string) bool {
+    $sep := -1
+    for i in 0:line.len {
+        c := (*line)[i] & 255
+        if c == 58 || c == 61 {
+            sep = i
+            <-
+        }
+    }
+    if sep <= 0 { << false }
+    kr := (*line)[0:sep]
+    vr := (*line)[sep + 1 : line.len]
+    *out_k = to_lower_ascii(&strings.trim_space(&kr))
+    *out_v = clean_xun_val(&vr)
+    << true
+}
+
+pub fn parse_store_config(raw &string) StoreConfig {
+    $cfg := default_store_config()
+    if raw.len == 0 { << cfg }
+    lines := strings.split(raw, "\n")
+    for i in 0:lines.len {
+        ln := strings.trim_space(&lines[i])
+        if ln.len == 0 || strings.has_prefix(&ln, "#") { -> }
+        $k := ""
+        $v := ""
+        if !split_kv_colon_or_eq(&ln, $&k, $&v) { -> }
+        if k == "schema_version" { cfg.schema_version = parse_int_basic(&v, 1) }
+        else if k == "catalog_url" && v.len > 0 { cfg.catalog_url = v }
+        else if k == "assets_base_url" && v.len > 0 { cfg.assets_base_url = v }
+        else if k == "channel" && v.len > 0 { cfg.channel = v }
+        else if k == "auto_refresh" { cfg.auto_refresh = parse_bool_str(&v, cfg.auto_refresh) }
+        else if k == "refresh_interval_hours" { cfg.refresh_interval_hours = clamp_i(parse_int_basic(&v, 12), 1, 720) }
+        else if k == "verify_sha256" { cfg.verify_sha256 = parse_bool_str(&v, cfg.verify_sha256) }
+        else if k == "sponsor_qr_asset" && v.len > 0 { cfg.sponsor_qr_asset = v }
+        else if k == "sponsor_url" && v.len > 0 { cfg.sponsor_url = v }
+        else if k == "support_email" && v.len > 0 { cfg.support_email = v }
+    }
+    << cfg
+}
+
+pub fn serialize_store_config(cfg &StoreConfig) string {
+    $ar := "false"
+    if cfg.auto_refresh { ar = "true" }
+    $vs := "false"
+    if cfg.verify_sha256 { vs = "true" }
+    << "# Xu App Store source & update configuration\n" +
+        "schema_version: " + str(cfg.schema_version) + "\n" +
+        "catalog_url: " + cfg.catalog_url + "\n" +
+        "assets_base_url: " + cfg.assets_base_url + "\n" +
+        "channel: " + cfg.channel + "\n" +
+        "auto_refresh: !b " + ar + "\n" +
+        "refresh_interval_hours: " + str(cfg.refresh_interval_hours) + "\n" +
+        "verify_sha256: !b " + vs + "\n" +
+        "sponsor_qr_asset: " + cfg.sponsor_qr_asset + "\n" +
+        "sponsor_url: " + cfg.sponsor_url + "\n" +
+        "support_email: " + cfg.support_email + "\n"
+}
+
+fn empty_store_app(id string) StoreAppEntry {
+    << StoreAppEntry{
+        id: id, name: "", name_zh: "", category: "Utilities",
+        version: "0.1.0", repo: "", bin: "",
+        archive_pattern: "{bin}-{version}-{target}.{ext}",
+        sums_file: "SHA256SUMS.txt",
+        extra_bins: "",
+        homepage: DEFAULT_ASSETS_BASE_URL,
+        accent: "38BDF8", summary: "", summary_zh: ""
+    }
+}
+
+pub fn clone_store_app(e &StoreAppEntry) StoreAppEntry {
+    << StoreAppEntry{
+        id: e.id + "", name: e.name + "", name_zh: e.name_zh + "",
+        category: e.category + "", version: e.version + "", repo: e.repo + "",
+        bin: e.bin + "", archive_pattern: e.archive_pattern + "",
+        sums_file: e.sums_file + "", extra_bins: e.extra_bins + "",
+        homepage: e.homepage + "", accent: e.accent + "",
+        summary: e.summary + "", summary_zh: e.summary_zh + ""
+    }
+}
+
+pub fn default_store_catalog() StoreCatalog {
+    $apps := []StoreAppEntry{}
+    apps.push(StoreAppEntry{
+        id: "org.xulang.folio", name: "Folio", name_zh: "归藏", category: "Utilities",
+        version: "0.1.0", repo: "nouoxu/folio", bin: "folio",
+        archive_pattern: "{bin}-{version}-{target}.{ext}", sums_file: "SHA256SUMS.txt", extra_bins: "",
+        homepage: "https://folio.xulang.org", accent: "38BDF8",
+        summary: "File explorer with tags and FolioIdx search engine",
+        summary_zh: "支持标签与 FolioIdx 搜索引擎的文件管理器"
+    })
+    apps.push(StoreAppEntry{
+        id: "org.xulang.forge", name: "Forge", name_zh: "天工", category: "Development",
+        version: "0.3.8", repo: "nouoxu/forge", bin: "forge",
+        archive_pattern: "{bin}-{version}-{target}.{ext}", sums_file: "SHA256SUMS.txt", extra_bins: "",
+        homepage: "https://forge.xulang.org", accent: "FB923C",
+        summary: "Pure-Xu cross-platform code and text editor",
+        summary_zh: "纯 Xu 编写的跨平台代码与文本编辑器"
+    })
+    apps.push(StoreAppEntry{
+        id: "org.xulang.prompt", name: "Prompt", name_zh: "令台", category: "Development",
+        version: "0.3.9", repo: "nouoxu/prompt", bin: "prompt",
+        archive_pattern: "{bin}-{version}-{target}.{ext}", sums_file: "SHA256SUMS.txt", extra_bins: "xush",
+        homepage: "https://prompt.xulang.org", accent: "FF385C",
+        summary: "GPU terminal emulator, VT500 engine and xush shell",
+        summary_zh: "GPU 终端模拟器、VT500 引擎与 xush Shell"
+    })
+    apps.push(StoreAppEntry{
+        id: "org.xulang.horizon", name: "Horizon", name_zh: "观澜", category: "Internet",
+        version: "0.21.4", repo: "nouoxu/horizon", bin: "horizon",
+        archive_pattern: "{bin}-{version}-{target}.{ext}", sums_file: "SHA256SUMS.txt", extra_bins: "",
+        homepage: "https://horizon.xulang.org", accent: "38BDF8",
+        summary: "Pure-Xu web browser and embeddable WebView engine",
+        summary_zh: "纯 Xu 网页浏览器与可嵌入 WebView 引擎"
+    })
+    apps.push(StoreAppEntry{
+        id: "org.xulang.xubox", name: "XuBox", name_zh: "虚盒", category: "System",
+        version: "0.3.7", repo: "nouoxu/xubox", bin: "xubox",
+        archive_pattern: "{bin}-{version}-{target}.{ext}", sums_file: "SHA256SUMS.txt", extra_bins: "",
+        homepage: "https://xubox.xulang.org", accent: "A78BFA",
+        summary: "Zero-GC single-binary container engine and micro-VMM",
+        summary_zh: "零 GC 单二进制跨平台容器引擎与微虚拟机"
+    })
+    apps.push(StoreAppEntry{
+        id: "org.xulang.nexus", name: "Nexus", name_zh: "枢链", category: "Development",
+        version: "0.3.0", repo: "nouoxu/nexus", bin: "nexus",
+        archive_pattern: "{bin}-v{version}-{target}.{ext}", sums_file: "SHA256SUMS.txt", extra_bins: "",
+        homepage: "https://nexus.xulang.org", accent: "34D399",
+        summary: "Pure-Xu 2D/3D game engine with Meshlet VisBuffer & XuScript",
+        summary_zh: "纯 Xu 2D/3D 游戏引擎、Meshlet 管线与双轨脚本"
+    })
+    apps.push(StoreAppEntry{
+        id: "org.xulang.xum", name: "XuM", name_zh: "虚媒", category: "Utilities",
+        version: "0.4.0", repo: "nouoxu/xum", bin: "xum",
+        archive_pattern: "{bin}-v{version}-{target}.{ext}", sums_file: "SHA256SUMS.txt", extra_bins: "",
+        homepage: "https://xum.xulang.org", accent: "F472B6",
+        summary: "GPU-first multimedia, VFX and AI processing engine",
+        summary_zh: "GPU 优先跨平台音视频、滤镜与 AI 媒体引擎"
+    })
+    apps.push(StoreAppEntry{
+        id: "org.xulang.assets", name: "Xu Assets & Store", name_zh: "锐派资源与商店", category: "System",
+        version: APP_VERSION, repo: "nouoxu/assets", bin: "assets",
+        archive_pattern: "assets-{version}-{target}.{ext}", sums_file: "SHA256SUMS.txt", extra_bins: "",
+        homepage: DEFAULT_ASSETS_BASE_URL, accent: "F59E0B",
+        summary: "Shared fonts, system settings, app store and brand assets",
+        summary_zh: "共享字体、系统设置、应用商店与品牌资源"
+    })
+    << StoreCatalog{
+        schema_version: 1,
+        updated_at: "2027-01-01",
+        source: DEFAULT_STORE_CATALOG_URL,
+        sponsor_url: SPONSOR_KOFI_URL,
+        support_email: SUPPORT_EMAIL,
+        apps: apps
+    }
+}
+
+pub fn parse_store_catalog(raw &string) StoreCatalog {
+    $cat := StoreCatalog{
+        schema_version: 1,
+        updated_at: "",
+        source: DEFAULT_STORE_CATALOG_URL,
+        sponsor_url: SPONSOR_KOFI_URL,
+        support_email: SUPPORT_EMAIL,
+        apps: []StoreAppEntry{}
+    }
+    if raw.len == 0 { << cat }
+    $in_apps := false
+    $has_cur := false
+    $cur := empty_store_app("")
+    lines := strings.split(raw, "\n")
+    for i in 0:lines.len {
+        ln := strings.trim_space(&lines[i])
+        if ln.len == 0 || strings.has_prefix(&ln, "#") { -> }
+        if ln == "apps:" {
+            in_apps = true
+            ->
+        }
+        if strings.has_prefix(&ln, "- ") {
+            in_apps = true
+            if has_cur && cur.id.len > 0 {
+                cat.apps.push(clone_store_app(&cur))
+            }
+            rest := strings.trim_space(&ln[2:ln.len])
+            cur = empty_store_app("")
+            has_cur = true
+            $k := ""
+            $v := ""
+            if split_kv_colon_or_eq(&rest, $&k, $&v) {
+                if k == "id" { cur.id = v }
+                else if k == "name" { cur.name = v }
+            }
+            ->
+        }
+        $k := ""
+        $v := ""
+        if !split_kv_colon_or_eq(&ln, $&k, $&v) { -> }
+        if in_apps && has_cur {
+            if k == "id" { cur.id = v }
+            else if k == "name" { cur.name = v }
+            else if k == "name_zh" { cur.name_zh = v }
+            else if k == "category" { cur.category = v }
+            else if k == "version" { cur.version = v }
+            else if k == "repo" { cur.repo = v }
+            else if k == "bin" { cur.bin = v }
+            else if k == "archive_pattern" { cur.archive_pattern = v }
+            else if k == "sums_file" { cur.sums_file = v }
+            else if k == "extra_bins" { cur.extra_bins = v }
+            else if k == "homepage" { cur.homepage = v }
+            else if k == "accent" { cur.accent = strip_accent_hash(&v) }
+            else if k == "summary" { cur.summary = v }
+            else if k == "summary_zh" { cur.summary_zh = v }
+        } else {
+            if k == "schema_version" { cat.schema_version = parse_int_basic(&v, 1) }
+            else if k == "updated_at" { cat.updated_at = v }
+            else if k == "source" { cat.source = v }
+            else if k == "sponsor_url" && v.len > 0 { cat.sponsor_url = v }
+            else if k == "support_email" { cat.support_email = v }
+        }
+    }
+    if has_cur && cur.id.len > 0 {
+        cat.apps.push(clone_store_app(&cur))
+    }
+    << cat
+}
+
+pub fn find_store_app(cat &StoreCatalog, query &string) int {
+    q := to_lower_ascii(&strings.trim_space(query))
+    if q.len == 0 { << -1 }
+    for i in 0:cat.apps.len {
+        a := &cat.apps[i]
+        if to_lower_ascii(&a.id) == q || to_lower_ascii(&a.bin) == q || to_lower_ascii(&a.name) == q {
+            << i
+        }
+    }
+    << -1
+}
+
+pub fn render_archive_name(entry &StoreAppEntry, target &string, ext &string) string {
+    $pat := strings.trim_space(&entry.archive_pattern)
+    if pat.len == 0 { pat = "{bin}-{version}-{target}.{ext}" }
+    $out := strings.replace_all(&pat, "{bin}", entry.bin + "")
+    out = strings.replace_all(&out, "{version}", entry.version + "")
+    out = strings.replace_all(&out, "{target}", target + "")
+    out = strings.replace_all(&out, "{ext}", ext + "")
+    << out
+}
+
+fn empty_installed_entry() StoreInstalledEntry {
+    << StoreInstalledEntry{id: "", bin: "", version: "", install_dir: "", bin_link: ""}
+}
+
+pub fn clone_installed_entry(e &StoreInstalledEntry) StoreInstalledEntry {
+    << StoreInstalledEntry{
+        id: e.id + "",
+        bin: e.bin + "",
+        version: e.version + "",
+        install_dir: e.install_dir + "",
+        bin_link: e.bin_link + ""
+    }
+}
+
+pub fn parse_store_ledger(raw &string) []StoreInstalledEntry {
+    $out := []StoreInstalledEntry{}
+    if raw.len == 0 { << out }
+    $has_cur := false
+    $cur := empty_installed_entry()
+    lines := strings.split(raw, "\n")
+    for i in 0:lines.len {
+        ln := strings.trim_space(&lines[i])
+        if ln.len == 0 || strings.has_prefix(&ln, "#") { -> }
+        if ln == "installed:" { -> }
+        if strings.has_prefix(&ln, "- ") {
+            if has_cur && cur.bin.len > 0 {
+                out.push(clone_installed_entry(&cur))
+            }
+            cur = empty_installed_entry()
+            has_cur = true
+            rest := strings.trim_space(&ln[2:ln.len])
+            $k := ""
+            $v := ""
+            if split_kv_colon_or_eq(&rest, $&k, $&v) {
+                if k == "id" { cur.id = v }
+                else if k == "bin" { cur.bin = v }
+            }
+            ->
+        }
+        if !has_cur { -> }
+        $k := ""
+        $v := ""
+        if !split_kv_colon_or_eq(&ln, $&k, $&v) { -> }
+        if k == "id" { cur.id = v }
+        else if k == "bin" { cur.bin = v }
+        else if k == "version" { cur.version = v }
+        else if k == "install_dir" { cur.install_dir = v }
+        else if k == "bin_link" { cur.bin_link = v }
+    }
+    if has_cur && cur.bin.len > 0 {
+        out.push(clone_installed_entry(&cur))
+    }
+    << out
+}
+
+pub fn serialize_store_ledger(items &[]StoreInstalledEntry) string {
+    $out := "# Xu App Store installed applications ledger\nschema_version: 1\ninstalled:\n"
+    for i in 0:items.len {
+        e := &items[i]
+        out.push_str("  - id: " + e.id + "\n")
+        out.push_str("    bin: " + e.bin + "\n")
+        out.push_str("    version: !ver " + e.version + "\n")
+        out.push_str("    install_dir: \"" + e.install_dir + "\"\n")
+        out.push_str("    bin_link: \"" + e.bin_link + "\"\n")
+    }
+    << out
+}
+
+pub fn store_catalog_to_json(cat &StoreCatalog) string {
+    $out := "{\"source\":\"" + json_escape(&cat.source) +
+        "\",\"updated_at\":\"" + json_escape(&cat.updated_at) +
+        "\",\"sponsor_url\":\"" + json_escape(&cat.sponsor_url) +
+        "\",\"support_email\":\"" + json_escape(&cat.support_email) +
+        "\",\"apps\":["
+    for i in 0:cat.apps.len {
+        if i > 0 { out.push_str(",") }
+        a := &cat.apps[i]
+        out.push_str("{\"id\":\"" + json_escape(&a.id) +
+            "\",\"name\":\"" + json_escape(&a.name) +
+            "\",\"name_zh\":\"" + json_escape(&a.name_zh) +
+            "\",\"category\":\"" + json_escape(&a.category) +
+            "\",\"version\":\"" + json_escape(&a.version) +
+            "\",\"repo\":\"" + json_escape(&a.repo) +
+            "\",\"bin\":\"" + json_escape(&a.bin) +
+            "\",\"archive_pattern\":\"" + json_escape(&a.archive_pattern) +
+            "\",\"sums_file\":\"" + json_escape(&a.sums_file) +
+            "\",\"extra_bins\":\"" + json_escape(&a.extra_bins) +
+            "\",\"homepage\":\"" + json_escape(&a.homepage) +
+            "\",\"summary\":\"" + json_escape(&a.summary) + "\"}")
+    }
+    out.push_str("]}")
+    << out
+}

@@ -1,0 +1,573 @@
+@assets/platform
+$hosted !wasi
+
+core #assets/core
+#archive/tar
+#archive/zip
+#compress/gzip
+#crypto/sha256
+#net/http
+#os
+#strings
+#time
+
+pub struct StoreInstallResult {
+    pub ok bool
+    pub app_id string
+    pub version string
+    pub install_dir string
+    pub message string
+}
+
+pub fn host_target_id() string {
+    os_id := xu_target_os()
+    $os_name := "linux"
+    if os_id == core.PLAT_MACOS { os_name = "macos" }
+    else if os_id == core.PLAT_WINDOWS { os_name = "windows" }
+    $arch := @target_arch
+    if const @target_arch == "loong64" {
+        arch = "loongarch64"
+    }
+    << os_name + "-" + arch
+}
+
+fn is_safe_archive_rel(rel &string) bool {
+    if rel.len == 0 { << false }
+    if strings.has_prefix(rel, "/") || strings.has_prefix(rel, "\\") { << false }
+    if strings.index_of(rel, ":") >= 0 { << false }
+    norm := strings.replace_all(rel, "\\", "/")
+    parts := strings.split(&norm, "/")
+    for i in 0:parts.len {
+        if parts[i] == ".." { << false }
+    }
+    << true
+}
+
+fn strip_rel_prefix(rel &string, prefix &string) string {
+    norm := strings.replace_all(rel, "\\", "/")
+    if strings.has_prefix(&norm, "./") {
+        s := norm[2:norm.len]
+        << strip_rel_prefix(&s, prefix)
+    }
+    if prefix.len > 0 && strings.has_prefix(&norm, *prefix) {
+        << norm[prefix.len:norm.len]
+    }
+    << norm
+}
+
+fn detect_common_top_prefix(names &[]string) string {
+    $top := ""
+    $saw_file := false
+    for i in 0:names.len {
+        norm := strings.replace_all(&names[i], "\\", "/")
+        $clean := norm + ""
+        if strings.has_prefix(&clean, "./") { clean = clean[2:clean.len] }
+        if clean.len == 0 || clean == "." { -> }
+        slash := strings.index_of(&clean, "/")
+        if slash <= 0 {
+            if !strings.has_suffix(&clean, "/") { << "" }
+            ->
+        }
+        head := clean[0:slash + 1]
+        if top.len == 0 {
+            top = head + ""
+        } else if top != head {
+            << ""
+        }
+        saw_file = true
+    }
+    if saw_file { << top }
+    << ""
+}
+
+fn write_file_quiet(path string, body string) bool {
+    _ := os.write(path + "", body + "") >>> (err) {
+        _ := err
+        << false
+    }
+    << true
+}
+
+fn chmod_quiet(path string, mode int) {
+    if xu_target_os() == core.PLAT_WINDOWS { << }
+    _ := os.chmod(path + "", mode) >>> (err) {
+        _ := err
+        <<
+    }
+}
+
+fn remove_file_quiet(path string) {
+    _ := os.remove(path + "") >>> (err) {
+        _ := err
+        <<
+    }
+}
+
+fn symlink_quiet(target string, link string) bool {
+    if xu_target_os() == core.PLAT_WINDOWS { << false }
+    remove_file_quiet(link + "")
+    _ := os.symlink(target + "", link + "") >>> (err) {
+        _ := err
+        << false
+    }
+    << true
+}
+
+fn has_required_fonts(dir &string) bool {
+    req := ["fonts/font.ttf", "fonts/mono.ttf", "fonts/cjk.ttf", "fonts/icons.ttf"]
+    for i in 0:req.len {
+        fp := plat_join(dir, &req[i])
+        info := os.stat(fp + "") >>> (err) {
+            _ := err
+            << false
+        }
+        if info.size <= 64 { << false }
+    }
+    << true
+}
+
+pub fn bundled_assets_dir() string {
+    args := os.args()
+    if args.len == 0 || args[0].len == 0 { << "" }
+    exe_dir := plat_parent(&args[0])
+    exe_par := plat_parent(&exe_dir)
+    cands := [exe_par + "/Resources", exe_dir + "", exe_dir + "/assets", exe_par + ""]
+    shared := shared_assets_dir_default()
+    mf_name := "manifest.xun"
+    for i in 0:cands.len {
+        c := cands[i] + ""
+        if c.len == 0 || c == "." || c == shared { -> }
+        mf := plat_join(&c, &mf_name)
+        if file_exists(&mf) && has_required_fonts(&c) {
+            << c
+        }
+    }
+    << ""
+}
+
+fn copy_tree_recursive(src string, dst string) bool {
+    info := os.stat(src + "") >>> (err) {
+        _ := err
+        << false
+    }
+    if info.is_dir {
+        if !ensure_dir(dst + "") { << false }
+        entries := os.entries(src + "") >>> (err) {
+            _ := err
+            << false
+        }
+        for i in 0:entries.len {
+            nm := entries[i].name + ""
+            if strings.has_prefix(&nm, ".") || strings.has_suffix(&nm, ".tmp") { -> }
+            from := plat_join(&src, &nm)
+            to := plat_join(&dst, &nm)
+            if !copy_tree_recursive(from, to) { << false }
+        }
+        << true
+    }
+    data := os.read(src + "") >>> (err) {
+        _ := err
+        << false
+    }
+    if !ensure_dir(plat_parent(&dst)) { << false }
+    << write_file_quiet(dst + "", data)
+}
+
+fn seed_default_configs(assets_dir &string) {
+    sys_p := system_config_path()
+    cfg_dir := plat_parent(&sys_p)
+    _ := ensure_dir(cfg_dir + "")
+    if !file_exists(&sys_p) {
+        rel := "defaults/system.xun"
+        data := try_read(plat_join(assets_dir, &rel), "")
+        if data.len > 0 { _ := atomic_write(sys_p + "", data) }
+    }
+    wc_p := win_ctrl_conf_path()
+    if !file_exists(&wc_p) {
+        rel := "defaults/window_controls.conf"
+        data := try_read(plat_join(assets_dir, &rel), "")
+        if data.len > 0 { _ := atomic_write(wc_p + "", data) }
+    }
+    st_p := store_config_path()
+    if !file_exists(&st_p) {
+        rel := "defaults/store.xun"
+        data := try_read(plat_join(assets_dir, &rel), "")
+        if data.len > 0 { _ := atomic_write(st_p + "", data) }
+    }
+}
+
+pub fn sync_bundled_assets_to_shared() bool {
+    target := shared_assets_dir_default()
+    bundled := bundled_assets_dir()
+    $need_copy := false
+    if bundled.len > 0 {
+        bm := load_installed_manifest(&bundled)
+        tm := load_installed_manifest(&target)
+        if !tm.valid || !has_required_fonts(&target) {
+            need_copy = true
+        } else if bm.valid && core.compare_semver(&tm.version, &bm.version) < 0 {
+            need_copy = true
+        }
+    }
+    if need_copy && bundled.len > 0 {
+        parent := plat_parent(&target)
+        stage := parent + "/.assets-bundle-stage"
+        _ := rm_all_quiet(stage + "")
+        if ensure_dir(parent + "") && ensure_dir(stage + "") {
+            $ok := true
+            mf_name := "manifest.xun"
+            if !copy_tree_recursive(plat_join(&bundled, &mf_name), plat_join(&stage, &mf_name)) {
+                ok = false
+            }
+            dirs := ["fonts", "skins", "tables", "defaults", "brand"]
+            for i in 0:dirs.len {
+                dn := dirs[i] + ""
+                sd := plat_join(&bundled, &dn)
+                if file_exists(&sd) {
+                    if !copy_tree_recursive(sd, plat_join(&stage, &dn)) { ok = false }
+                }
+            }
+            if ok && atomic_swap_dir(&stage, &target) {
+                seed_default_configs(&target)
+                << true
+            }
+            _ := rm_all_quiet(stage + "")
+        }
+    }
+    $cfg_src := target + ""
+    if (!file_exists(&cfg_src) || !has_required_fonts(&cfg_src)) && bundled.len > 0 {
+        cfg_src = bundled + ""
+    }
+    seed_default_configs(&cfg_src)
+    << has_required_fonts(&cfg_src)
+}
+
+pub fn store_apps_root() string {
+    env := strings.trim_space(&os.getenv("XU_STORE_APPS_DIR"))
+    if env.len > 0 { << env }
+    if xu_target_os() == core.PLAT_WINDOWS {
+        lad := os.getenv("LOCALAPPDATA")
+        if lad.len > 0 { << lad + "\\Xu\\apps" }
+        up := os.getenv("USERPROFILE")
+        if up.len > 0 { << up + "\\AppData\\Local\\Xu\\apps" }
+        << "Xu\\apps"
+    }
+    home := os.getenv("HOME")
+    if home.len > 0 { << home + "/.local/opt" }
+    << "/tmp/xu-apps"
+}
+
+pub fn store_bin_dir() string {
+    env := strings.trim_space(&os.getenv("XU_STORE_BIN_DIR"))
+    if env.len > 0 { << env }
+    if xu_target_os() == core.PLAT_WINDOWS {
+        lad := os.getenv("LOCALAPPDATA")
+        if lad.len > 0 { << lad + "\\Xu\\bin" }
+        up := os.getenv("USERPROFILE")
+        if up.len > 0 { << up + "\\AppData\\Local\\Xu\\bin" }
+        << "Xu\\bin"
+    }
+    home := os.getenv("HOME")
+    if home.len > 0 { << home + "/.local/bin" }
+    << "/tmp/xu-bin"
+}
+
+pub fn store_ledger_path() string {
+    env := strings.trim_space(&os.getenv("XU_STORE_LEDGER"))
+    if env.len > 0 { << env }
+    sc := system_config_path()
+    parent := plat_parent(&sc)
+    nm := "store_installed.xun"
+    << plat_join(&parent, &nm)
+}
+
+pub fn load_store_ledger() []core.StoreInstalledEntry {
+    raw := try_read(store_ledger_path(), "")
+    << core.parse_store_ledger(&raw)
+}
+
+pub fn save_store_ledger(items &[]core.StoreInstalledEntry) bool {
+    << atomic_write(store_ledger_path(), core.serialize_store_ledger(items))
+}
+
+pub fn store_installed_version(bin_name &string) string {
+    items := load_store_ledger()
+    for i in 0:items.len {
+        if items[i].bin == *bin_name { << items[i].version + "" }
+    }
+    << ""
+}
+
+fn fetch_store_bytes(url string) string {
+    $client := http.new_client()
+    client.set_timeout(120 * time.second())
+    client.max_response_bytes = 268435456
+    resp := client.get(url) >>> (err) {
+        _ := err
+        << ""
+    }
+    if resp.status_code != 200 { << "" }
+    << resp.body + ""
+}
+
+fn extract_tar_gz_app(gz_bytes &string, stage_dir &string) bool {
+    plain := gzip.decompress_limit(gz_bytes, 268435456) >>> (err) {
+        _ := err
+        << false
+    }
+    $names := []string{}
+    $r1 := tar.new_reader(&plain)
+    $n := 0
+    while n < 16384 {
+        n += 1
+        ent := r1.next() >>> (err) {
+            if err.msg() == "EOF" { <- }
+            << false
+        }
+        rel := strings.trim_space(&ent.name)
+        if rel.len == 0 || rel == "." { -> }
+        if !is_safe_archive_rel(&rel) { << false }
+        names.push(rel)
+    }
+    if names.len == 0 { << false }
+    top := detect_common_top_prefix(&names)
+    $r2 := tar.new_reader(&plain)
+    $wrote := 0
+    $m := 0
+    while m < 16384 {
+        m += 1
+        ent := r2.next() >>> (err) {
+            if err.msg() == "EOF" { << wrote > 0 }
+            << false
+        }
+        raw_rel := strings.trim_space(&ent.name)
+        if raw_rel.len == 0 || raw_rel == "." { -> }
+        rel := strip_rel_prefix(&raw_rel, &top)
+        if rel.len == 0 || rel == "." { -> }
+        if !is_safe_archive_rel(&rel) { << false }
+        full := plat_join(stage_dir, &rel)
+        if ent.typeflag == tar.TYPE_DIR {
+            if !ensure_dir(full + "") { << false }
+        } else if ent.typeflag == 0 || ent.typeflag == tar.TYPE_REG {
+            if !ensure_dir(plat_parent(&full)) { << false }
+            if !write_file_quiet(full + "", ent.body + "") { << false }
+            if (ent.mode & 73) != 0 { chmod_quiet(full + "", 493) }
+            wrote += 1
+        }
+    }
+    << wrote > 0
+}
+
+fn extract_zip_app(zip_bytes &string, stage_dir &string) bool {
+    $names := []string{}
+    $r1 := zip.new_reader(zip_bytes)
+    $n := 0
+    while n < 16384 {
+        n += 1
+        ent := r1.next() >>> (err) {
+            if err.msg() == "EOF" { <- }
+            << false
+        }
+        rel := strings.trim_space(&ent.name)
+        if rel.len == 0 || rel == "." { -> }
+        if !is_safe_archive_rel(&rel) { << false }
+        names.push(rel)
+    }
+    if names.len == 0 { << false }
+    top := detect_common_top_prefix(&names)
+    $r2 := zip.new_reader(zip_bytes)
+    $wrote := 0
+    $m := 0
+    while m < 16384 {
+        m += 1
+        ent := r2.next() >>> (err) {
+            if err.msg() == "EOF" { << wrote > 0 }
+            << false
+        }
+        raw_rel := strings.trim_space(&ent.name)
+        if raw_rel.len == 0 || raw_rel == "." { -> }
+        rel := strip_rel_prefix(&raw_rel, &top)
+        if rel.len == 0 || rel == "." { -> }
+        if !is_safe_archive_rel(&rel) { << false }
+        full := plat_join(stage_dir, &rel)
+        if ent.is_dir() {
+            if !ensure_dir(full + "") { << false }
+        } else {
+            if !ensure_dir(plat_parent(&full)) { << false }
+            if !write_file_quiet(full + "", ent.body + "") { << false }
+            if (ent.mode & 73) != 0 { chmod_quiet(full + "", 493) }
+            wrote += 1
+        }
+    }
+    << wrote > 0
+}
+
+pub fn extract_app_archive(data &string, is_zip bool, stage_dir &string) bool {
+    if is_zip { << extract_zip_app(data, stage_dir) }
+    << extract_tar_gz_app(data, stage_dir)
+}
+
+fn wire_installed_bin(install_dir &string, bin_dir &string, name &string) string {
+    if name.len == 0 { << "" }
+    $fn_name := *name + ""
+    if xu_target_os() == core.PLAT_WINDOWS && !strings.has_suffix(&fn_name, ".exe") {
+        fn_name = fn_name + ".exe"
+    }
+    src := plat_join(install_dir, &fn_name)
+    if !file_exists(&src) { << "" }
+    if !ensure_dir(bin_dir + "") { << "" }
+    dst := plat_join(bin_dir, &fn_name)
+    if xu_target_os() == core.PLAT_WINDOWS {
+        data := try_read(src + "", "")
+        if data.len > 0 && write_file_quiet(dst + "", data) { << dst }
+        << src
+    }
+    chmod_quiet(src + "", 493)
+    if symlink_quiet(src + "", dst + "") { << dst }
+    << src
+}
+
+pub fn store_install_app(entry &core.StoreAppEntry, mirror_override &string) StoreInstallResult {
+    _ := sync_bundled_assets_to_shared()
+    if entry.bin.len == 0 || entry.repo.len == 0 {
+        << StoreInstallResult{ok: false, app_id: entry.id + "", version: entry.version + "", install_dir: "", message: "invalid catalog entry"}
+    }
+    target := host_target_id()
+    is_zip := xu_target_os() == core.PLAT_WINDOWS
+    $ext := "tar.gz"
+    if is_zip { ext = "zip" }
+    arch_name := core.render_archive_name(entry, &target, &ext)
+    $sums_name := entry.sums_file + ""
+    if sums_name.len == 0 { sums_name = "SHA256SUMS.txt" }
+
+    $mirror := strings.trim_space(mirror_override)
+    if mirror.len == 0 { mirror = strings.trim_space(&os.getenv("XU_STORE_MIRROR")) }
+    is_file := strings.has_prefix(&mirror, "file://")
+
+    $arch_bytes := ""
+    $sums_txt := ""
+    if is_file {
+        dir_p := mirror[7:mirror.len]
+        arch_bytes = try_read(plat_join(&dir_p, &arch_name), "")
+        sums_txt = try_read(plat_join(&dir_p, &sums_name), "")
+        if sums_txt.len == 0 {
+            alt := "SHA256SUMS"
+            sums_txt = try_read(plat_join(&dir_p, &alt), "")
+        }
+    } else {
+        $base := "https://github.com/" + entry.repo + "/releases/download/v" + entry.version
+        if mirror.len > 0 { base = mirror + "/v" + entry.version }
+        arch_bytes = fetch_store_bytes(base + "/" + arch_name)
+        sums_txt = fetch_store_bytes(base + "/" + sums_name)
+        if sums_txt.len == 0 { sums_txt = fetch_store_bytes(base + "/SHA256SUMS") }
+    }
+    if arch_bytes.len == 0 {
+        << StoreInstallResult{ok: false, app_id: entry.id + "", version: entry.version + "", install_dir: "", message: "failed to fetch " + arch_name}
+    }
+    cfg := load_store_config()
+    want_sha := parse_sha256_sum(&sums_txt, &arch_name)
+    if want_sha.len == 64 {
+        got_sha := sha256.sum256(arch_bytes)
+        if got_sha != want_sha {
+            << StoreInstallResult{ok: false, app_id: entry.id + "", version: entry.version + "", install_dir: "", message: "SHA-256 mismatch for " + arch_name}
+        }
+    } else if cfg.verify_sha256 {
+        << StoreInstallResult{ok: false, app_id: entry.id + "", version: entry.version + "", install_dir: "", message: "missing SHA-256 checksum for " + arch_name}
+    }
+
+    apps_root := store_apps_root()
+    if !ensure_dir(apps_root + "") {
+        << StoreInstallResult{ok: false, app_id: entry.id + "", version: entry.version + "", install_dir: "", message: "cannot create apps dir " + apps_root}
+    }
+    stage := plat_join(&apps_root, &(".stage-" + entry.bin))
+    _ := rm_all_quiet(stage + "")
+    if !ensure_dir(stage + "") {
+        << StoreInstallResult{ok: false, app_id: entry.id + "", version: entry.version + "", install_dir: "", message: "cannot create staging dir"}
+    }
+    if !extract_app_archive(&arch_bytes, is_zip, &stage) {
+        _ := rm_all_quiet(stage + "")
+        << StoreInstallResult{ok: false, app_id: entry.id + "", version: entry.version + "", install_dir: "", message: "failed to extract " + arch_name}
+    }
+    dest := plat_join(&apps_root, &entry.bin)
+    if !atomic_swap_dir(&stage, &dest) {
+        _ := rm_all_quiet(stage + "")
+        << StoreInstallResult{ok: false, app_id: entry.id + "", version: entry.version + "", install_dir: "", message: "failed to install into " + dest}
+    }
+
+    bin_dir := store_bin_dir()
+    link := wire_installed_bin(&dest, &bin_dir, &entry.bin)
+    if entry.extra_bins.len > 0 {
+        extras := strings.split(&entry.extra_bins, ",")
+        for i in 0:extras.len {
+            ex := strings.trim_space(&extras[i])
+            if ex.len > 0 { _ := wire_installed_bin(&dest, &bin_dir, &ex) }
+        }
+    }
+
+    $items := load_store_ledger()
+    $updated := false
+    for i in 0:items.len {
+        if items[i].bin == entry.bin || items[i].id == entry.id {
+            items[i] = core.StoreInstalledEntry{
+                id: entry.id + "", bin: entry.bin + "", version: entry.version + "",
+                install_dir: dest + "", bin_link: link + ""
+            }
+            updated = true
+            <-
+        }
+    }
+    if !updated {
+        items.push(core.StoreInstalledEntry{
+            id: entry.id + "", bin: entry.bin + "", version: entry.version + "",
+            install_dir: dest + "", bin_link: link + ""
+        })
+    }
+    _ := save_store_ledger(&items)
+    << StoreInstallResult{
+        ok: true,
+        app_id: entry.id + "",
+        version: entry.version + "",
+        install_dir: dest + "",
+        message: "Installed " + entry.name + " v" + entry.version + " -> " + dest
+    }
+}
+
+pub fn store_uninstall_app(query &string) StoreInstallResult {
+    q := core.to_lower_ascii(&strings.trim_space(query))
+    if q == "assets" || q == core.ASSETS_ID {
+        << StoreInstallResult{ok: false, app_id: core.ASSETS_ID, version: "", install_dir: "", message: "Refusing to uninstall shared assets; use system uninstaller."}
+    }
+    items := load_store_ledger()
+    $found := -1
+    for i in 0:items.len {
+        if core.to_lower_ascii(&items[i].id) == q || core.to_lower_ascii(&items[i].bin) == q {
+            found = i
+            <-
+        }
+    }
+    if found < 0 {
+        << StoreInstallResult{ok: false, app_id: *query + "", version: "", install_dir: "", message: "App not managed by Xu App Store: " + *query}
+    }
+    rec := core.clone_installed_entry(&items[found])
+    if rec.install_dir.len > 0 { _ := rm_all_quiet(rec.install_dir + "") }
+    if rec.bin_link.len > 0 { remove_file_quiet(rec.bin_link + "") }
+    cat := load_store_catalog()
+    cidx := core.find_store_app(&cat, &rec.bin)
+    if cidx >= 0 && cat.apps[cidx].extra_bins.len > 0 {
+        bin_dir := store_bin_dir()
+        extras := strings.split(&cat.apps[cidx].extra_bins, ",")
+        for i in 0:extras.len {
+            $ex := strings.trim_space(&extras[i])
+            if ex.len > 0 {
+                if xu_target_os() == core.PLAT_WINDOWS && !strings.has_suffix(&ex, ".exe") { ex = ex + ".exe" }
+                remove_file_quiet(plat_join(&bin_dir, &ex))
+            }
+        }
+    }
+    $kept := []core.StoreInstalledEntry{}
+    for i in 0:items.len {
+        if i != found { kept.push(core.clone_installed_entry(&items[i])) }
+    }
+    _ := save_store_ledger(&kept)
+    << StoreInstallResult{ok: true, app_id: rec.id + "", version: rec.version + "", install_dir: rec.install_dir + "", message: "Uninstalled " + rec.bin + " v" + rec.version}
+}

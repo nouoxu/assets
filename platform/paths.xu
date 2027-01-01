@@ -1,0 +1,237 @@
+@assets/platform
+
+core #assets/core
+#os
+#strings
+
+pub fn try_read(path string, fallback string) string {
+    << os.read(path) >>> (err) {
+        _ := err
+        << fallback
+    }
+}
+
+pub fn file_exists(path &string) bool {
+    _ := os.stat(*path + "") >>> (err) {
+        _ := err
+        << false
+    }
+    << true
+}
+
+pub fn plat_join(dir &string, name &string) string {
+    if dir.len == 0 { << *name + "" }
+    if name.len == 0 { << *dir + "" }
+    last := (*dir)[dir.len - 1] & 255
+    sep := "/"
+    $use_sep := sep
+    if xu_target_os() == core.PLAT_WINDOWS { use_sep = "\\" }
+    if last == 47 || last == 92 { << *dir + *name }
+    << *dir + use_sep + *name
+}
+
+pub fn plat_parent(path &string) string {
+    $idx := -1
+    $i := path.len - 1
+    while i >= 0 {
+        c := (*path)[i] & 255
+        if c == 47 || c == 92 {
+            idx = i
+            <-
+        }
+        i -= 1
+    }
+    if idx < 0 { << "." }
+    if idx == 0 { << "/" }
+    << (*path)[0:idx]
+}
+
+pub fn ensure_dir(dir string) bool {
+    if xu_target_os() == core.PLAT_XUOS || dir.len == 0 { << true }
+    _ := os.mkdir_all(dir + "") >>> (err) {
+        _ := err
+        << false
+    }
+    << true
+}
+
+pub fn atomic_write(path string, data string) bool {
+    if path.len == 0 { << false }
+    if xu_target_os() != core.PLAT_XUOS {
+        _ := ensure_dir(plat_parent(&path))
+    }
+    if xu_target_os() == core.PLAT_XUOS {
+        _ := os.write(path + "", data + "") >>> (err) {
+            _ := err
+            << false
+        }
+        << true
+    }
+    tmp := path + ".xuassets.tmp"
+    _ := os.write(tmp + "", data + "") >>> (err) {
+        _ := err
+        << false
+    }
+    _ := os.rename(tmp + "", path + "") >>> (err) {
+        _ := err
+        _ := os.remove(tmp + "") >>> (e2) {
+            _ := e2
+            << false
+        }
+        _ := os.write(path + "", data + "") >>> (e3) {
+            _ := e3
+            << false
+        }
+        << true
+    }
+    << true
+}
+
+pub fn shared_assets_dir_default() string {
+    os_id := xu_target_os()
+    if os_id == core.PLAT_XUOS { << "/etc" }
+    env := strings.trim_space(&os.getenv("XU_ASSETS_DIR"))
+    if env.len > 0 { << env }
+    home := os.getenv("HOME")
+    if os_id == core.PLAT_MACOS {
+        if home.len > 0 { << home + "/Library/Application Support/Xu/assets" }
+        << "/Library/Application Support/Xu/assets"
+    }
+    if os_id == core.PLAT_WINDOWS {
+        lad := os.getenv("LOCALAPPDATA")
+        if lad.len > 0 { << lad + "\\Xu\\assets" }
+        up := os.getenv("USERPROFILE")
+        if up.len > 0 { << up + "\\AppData\\Local\\Xu\\assets" }
+        if home.len > 0 { << home + "\\AppData\\Local\\Xu\\assets" }
+        << "Xu\\assets"
+    }
+    xdg := strings.trim_space(&os.getenv("XDG_DATA_HOME"))
+    if xdg.len > 0 { << xdg + "/xu/assets" }
+    if home.len > 0 { << home + "/.local/share/xu/assets" }
+    << "/usr/share/xu/assets"
+}
+
+pub fn shared_assets_candidates() []string {
+    $out := []string{}
+    os_id := xu_target_os()
+    if os_id == core.PLAT_XUOS {
+        out.push("/etc")
+        << out
+    }
+    env := strings.trim_space(&os.getenv("XU_ASSETS_DIR"))
+    if env.len > 0 { out.push(env) }
+    out.push(shared_assets_dir_default())
+    args := os.args()
+    if args.len > 0 && args[0].len > 0 {
+        exe_dir := plat_parent(&args[0])
+        exe_par := plat_parent(&exe_dir)
+        out.push(exe_dir + "")
+        out.push(exe_dir + "/assets")
+        out.push(exe_par + "/Resources")
+        out.push(exe_par)
+    }
+    out.push(".")
+    out.push("..")
+    if os_id == core.PLAT_MACOS {
+        out.push("/Library/Application Support/Xu/assets")
+        out.push("/opt/homebrew/share/assets")
+        out.push("/usr/local/share/assets")
+    } else if os_id == core.PLAT_LINUX {
+        out.push("/usr/share/xu/assets")
+        out.push("/usr/local/share/assets")
+    } else if os_id == core.PLAT_WINDOWS {
+        pd := os.getenv("ProgramData")
+        if pd.len > 0 { out.push(pd + "\\Xu\\assets") }
+    }
+    << out
+}
+
+pub fn active_assets_dir() string {
+    cands := shared_assets_candidates()
+    mf_name := "manifest.xun"
+    for i in 0:cands.len {
+        mf := plat_join(&cands[i], &mf_name)
+        if file_exists(&mf) { << cands[i] + "" }
+    }
+    << shared_assets_dir_default()
+}
+
+pub fn system_config_path() string {
+    os_id := xu_target_os()
+    if os_id == core.PLAT_XUOS { << "/tmp/xu/system.xun" }
+    env := strings.trim_space(&os.getenv("XU_SYSTEM_CONFIG"))
+    if env.len > 0 { << env }
+    if os_id == core.PLAT_WINDOWS {
+        ad := os.getenv("APPDATA")
+        if ad.len > 0 { << ad + "\\Xu\\system.xun" }
+        up := os.getenv("USERPROFILE")
+        if up.len > 0 { << up + "\\AppData\\Roaming\\Xu\\system.xun" }
+        << "Xu\\system.xun"
+    }
+    xdg := strings.trim_space(&os.getenv("XDG_CONFIG_HOME"))
+    if xdg.len > 0 { << xdg + "/xu/system.xun" }
+    home := os.getenv("HOME")
+    if home.len > 0 { << home + "/.config/xu/system.xun" }
+    << "/tmp/xu/system.xun"
+}
+
+pub fn win_ctrl_conf_path() string {
+    os_id := xu_target_os()
+    if os_id == core.PLAT_XUOS { << "/tmp/desktop.conf" }
+    sc := system_config_path()
+    parent := plat_parent(&sc)
+    nm := "window_controls.conf"
+    << plat_join(&parent, &nm)
+}
+
+pub fn find_asset(rel &string) string {
+    if xu_target_os() == core.PLAT_XUOS {
+        << plat_join(&"/etc", rel)
+    }
+    cands := shared_assets_candidates()
+    for i in 0:cands.len {
+        p := plat_join(&cands[i], rel)
+        if file_exists(&p) { << p }
+    }
+    << *rel + ""
+}
+
+pub fn read_asset_bytes(rel string) string {
+    p := find_asset(&rel)
+    raw := try_read(p, "")
+    if raw.len > 0 { << raw }
+    if strings.has_prefix(&rel, "fonts/") {
+        base := rel[6:rel.len]
+        p2 := find_asset(&base)
+        << try_read(p2, "")
+    }
+    << ""
+}
+
+pub fn load_system_config() core.SystemConfig {
+    if xu_target_os() == core.PLAT_XUOS {
+        raw_tmp := try_read("/tmp/xu/system.xun", "")
+        if raw_tmp.len > 0 { << core.parse_system_xun(&raw_tmp) }
+        raw_etc := try_read("/etc/xu/system.xun", "")
+        if raw_etc.len > 0 { << core.parse_system_xun(&raw_etc) }
+        << core.default_system_config()
+    }
+    raw := try_read(system_config_path(), "")
+    if raw.len > 0 { << core.parse_system_xun(&raw) }
+    def_raw := read_asset_bytes("defaults/system.xun")
+    if def_raw.len > 0 { << core.parse_system_xun(&def_raw) }
+    << core.default_system_config()
+}
+
+pub fn save_system_config(cfg &core.SystemConfig) bool {
+    ok1 := atomic_write(system_config_path(), core.serialize_system_xun(cfg))
+    ok2 := atomic_write(win_ctrl_conf_path(), core.serialize_win_ctrl_conf(cfg))
+    << ok1 && ok2
+}
+
+pub fn load_installed_manifest(dir &string) core.AssetManifest {
+    mf_name := "manifest.xun"
+    mf_path := plat_join(dir, &mf_name)
+    raw := try_read(mf_path, "")
+    << core.parse_asset_manifest(&raw)
+}

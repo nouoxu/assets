@@ -1,0 +1,156 @@
+@assets/platform
+$hosted !wasi
+
+core #assets/core
+#image/png
+#time
+#window
+#window/events
+
+pub const EV_NONE = 0
+pub const EV_CLOSE = 1
+pub const EV_CLICK = 2
+pub const EV_KEY = 3
+pub const EV_MOVE = 4
+
+pub struct UiEvent {
+    pub kind int
+    pub x int
+    pub y int
+    pub key int
+}
+
+pub struct DesktopWin {
+    pub active bool
+    pub wins []window.Window
+}
+
+pub fn desktop_win_empty() DesktopWin {
+    << DesktopWin{active: false, wins: []window.Window{}}
+}
+
+pub fn desktop_sleep_ms(ms int) {
+    if ms > 0 {
+        time.sleep(ms * time.millisecond()) >>> (err) {
+            _ := err
+            <<
+        }
+    }
+}
+
+pub fn desktop_open(title string, w int, h int) DesktopWin {
+    win := window.open_borderless(title, w, h, true, true) >>> (err) {
+        eprintln("assets: window open failed: " + err.msg())
+        << desktop_win_empty()
+    }
+    min_w := core.min_i(w, 420)
+    min_h := core.min_i(h, 480)
+    _ := win.set_min_size(min_w, min_h) >>> (err) {
+        _ := err
+        << desktop_win_empty()
+    }
+    _ := win.show() >>> (err) {
+        _ := err
+        << desktop_win_empty()
+    }
+    _ := win.raise() >>> (err) {
+        _ := err
+        << desktop_win_empty()
+    }
+    << DesktopWin{active: true, wins: [win]}
+}
+
+pub fn desktop_minimize(d &DesktopWin) {
+    if !d.active || d.wins.len == 0 { << }
+    _ := d.wins[0].minimize() >>> (err) {
+        _ := err
+        <<
+    }
+}
+
+pub fn desktop_toggle_maximize(d &DesktopWin) bool {
+    if !d.active || d.wins.len == 0 { << false }
+    if d.wins[0].is_maximized() {
+        _ := d.wins[0].restore() >>> (err) {
+            _ := err
+            << true
+        }
+        << false
+    }
+    _ := d.wins[0].maximize() >>> (err) {
+        _ := err
+        << false
+    }
+    << true
+}
+
+pub fn desktop_begin_drag(d &DesktopWin) {
+    if !d.active || d.wins.len == 0 { << }
+    _ := d.wins[0].begin_drag() >>> (err) {
+        _ := err
+        <<
+    }
+}
+
+pub fn desktop_present(d &DesktopWin, c &Canvas) {
+    if !d.active || d.wins.len == 0 { << }
+    _ := d.wins[0].present_rgba(&c.rgba, c.width, c.height) >>> (err) {
+        _ := err
+        <<
+    }
+}
+
+pub fn desktop_poll(d $&DesktopWin) UiEvent {
+    if !d.active || d.wins.len == 0 { << UiEvent{kind: EV_NONE, x: 0, y: 0, key: 0} }
+    _ := window.pump() >>> (err) {
+        _ := err
+        << UiEvent{kind: EV_NONE, x: 0, y: 0, key: 0}
+    }
+    for _ in 0:32 {
+        ev := d.wins[0].poll() >>> (err) {
+            _ := err
+            <-
+        }
+        if ev.kind == events.EVENT_NONE { <- }
+        if ev.kind == events.EVENT_CLOSE_REQUESTED {
+            << UiEvent{kind: EV_CLOSE, x: 0, y: 0, key: 0}
+        }
+        if ev.kind == events.EVENT_POINTER_DOWN {
+            << UiEvent{kind: EV_CLICK, x: int(ev.x), y: int(ev.y), key: 0}
+        }
+        if ev.kind == events.EVENT_POINTER_MOVE {
+            << UiEvent{kind: EV_MOVE, x: int(ev.x), y: int(ev.y), key: 0}
+        }
+        if ev.kind == events.EVENT_KEY_DOWN {
+            << UiEvent{kind: EV_KEY, x: 0, y: 0, key: ev.logical_key}
+        }
+    }
+    << UiEvent{kind: EV_NONE, x: 0, y: 0, key: 0}
+}
+
+pub fn desktop_close(d $&DesktopWin) {
+    if d.active && d.wins.len > 0 {
+        w := $&d.wins[0]
+        _ := w.close() >>> (err) {
+            _ := err
+            <<
+        }
+    }
+    d.active = false
+    d.wins = []window.Window{}
+}
+
+pub fn save_canvas_png(c &Canvas, path string) bool {
+    $raw := ""
+    n := c.rgba.len
+    $i := 0
+    while i < n {
+        raw.push_byte(int(c.rgba[i]))
+        i += 1
+    }
+    png_bytes := png.encode_rgba_bytes(&raw, c.width, c.height) >>> (err) {
+        eprintln("assets: PNG encode failed: " + err.msg())
+        << false
+    }
+    << atomic_write(path, png_bytes)
+}

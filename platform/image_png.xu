@@ -1,0 +1,93 @@
+@assets/platform
+
+core #assets/core
+#image/png
+
+pub struct RgbaImage {
+    pub width int
+    pub height int
+    pub rgba []u8
+}
+
+pub fn empty_rgba_image() RgbaImage {
+    << RgbaImage{width: 0, height: 0, rgba: []u8{}}
+}
+
+pub fn decode_png_rgba(raw &string) RgbaImage {
+    if raw.len < 24 { << empty_rgba_image() }
+    img := png.decode_rgba8_string(raw) >>> (err) {
+        _ := err
+        << empty_rgba_image()
+    }
+    w := img.rect.max.x - img.rect.min.x
+    h := img.rect.max.y - img.rect.min.y
+    need := w * h * 4
+    if w <= 0 || h <= 0 || img.pix.len < need { << empty_rgba_image() }
+    $pix := []u8{}
+    pix.resize_zero(need)
+    for i in 0:need {
+        pix[i] = img.pix[i]
+    }
+    << RgbaImage{width: w, height: h, rgba: pix}
+}
+
+pub fn load_sponsor_qr_image() RgbaImage {
+    if xu_target_os() == core.PLAT_XUOS {
+        raw_x := try_read("/etc/xu/sponsor_qr.png", "")
+        if raw_x.len >= 24 {
+            img_x := decode_png_rgba(&raw_x)
+            if img_x.width > 0 { << img_x }
+        }
+    }
+    raw := read_asset_bytes(core.SPONSOR_QR_REL)
+    if raw.len >= 24 {
+        img := decode_png_rgba(&raw)
+        if img.width > 0 { << img }
+    }
+    raw2 := read_asset_bytes("sponsor_qr.png")
+    << decode_png_rgba(&raw2)
+}
+
+pub fn load_app_logo_image() RgbaImage {
+    if xu_target_os() == core.PLAT_XUOS {
+        raw_x := try_read("/etc/xu/assets_logo.png", "")
+        if raw_x.len >= 24 {
+            img_x := decode_png_rgba(&raw_x)
+            if img_x.width > 0 { << img_x }
+        }
+    }
+    raw := read_asset_bytes(core.APP_LOGO_REL)
+    if raw.len >= 24 {
+        img := decode_png_rgba(&raw)
+        if img.width > 0 { << img }
+    }
+    raw2 := read_asset_bytes("assets/logo.png")
+    << decode_png_rgba(&raw2)
+}
+
+pub fn (c $&Canvas) blit_rgba_scaled(img &RgbaImage, dx int, dy int, dw int, dh int) {
+    if img.width <= 0 || img.height <= 0 || dw <= 0 || dh <= 0 { << }
+    need := img.width * img.height * 4
+    if img.rgba.len < need { << }
+    $y := 0
+    while y < dh {
+        ty := dy + y
+        if ty >= 0 && ty < c.height {
+            sy := (y * img.height) / dh
+            $x := 0
+            while x < dw {
+                tx := dx + x
+                if tx >= 0 && tx < c.width {
+                    sx := (x * img.width) / dw
+                    si := (sy * img.width + sx) * 4
+                    a := int(img.rgba[si + 3])
+                    if a > 0 {
+                        c.blend_px(tx, ty, int(img.rgba[si]), int(img.rgba[si + 1]), int(img.rgba[si + 2]), a)
+                    }
+                }
+                x += 1
+            }
+        }
+        y += 1
+    }
+}

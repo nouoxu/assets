@@ -1,0 +1,26 @@
+# Universal installer manifest for xu setup (XUPACK02)
+# Shared resources (fonts/, skins/, tables/, defaults/, brand/, manifest.xun)
+# are bundled directly inside the Store installer payload (no extra download).
+name: Xu App Store
+id: org.xulang.assets
+version: !ver 0.1.0
+publisher: Xu Language Project
+description: Xu App Store with bundled shared fonts, skins, lookup tables, unified system config & brand assets
+homepage: https://assets.xulang.org
+accent: 38BDF8
+license: LICENSE
+compression: zstd
+compression_level: 6
+bins:
+  - assets.exe
+  - assets.exe
+add_to_path: !b true
+shortcuts: !b true
+desktop_shortcut: !b false
+terminal: !b false
+app_category: System;Settings;
+prefix:
+  macos: ~/.local/share/xu/assets
+  linux: ~/.local/share/xu/assets
+  windows_user: "%LOCALAPPDATA%\\Xu\\assets"
+  windows_system: "%ProgramData%\\Xu\\assets"

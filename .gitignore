@@ -1,0 +1,29 @@
+# Build outputs
+/build/
+/dist/
+/site/dist/
+*.xex
+*.exe
+*.xuobj
+*.xulib
+*.o
+*.a
+*.so
+*.dylib
+*.dll
+
+# Local artifacts
+AGENTS.md
+CLAUDE.md
+GITHUB_IDENTITY.local.md
+REPOSITORIES.md
+/docs/
+/tmp/
+/notes/
+/reports/
+.DS_Store
+Thumbs.db
+*.tmp
+*.log
+__pycache__/
+.pytest_cache/

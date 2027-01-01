@@ -1,0 +1,332 @@
+@assets/platform
+$hosted !wasi
+
+core #assets/core
+#archive/tar
+#compress/gzip
+#crypto/sha256
+#encoding/json
+#net/http
+#os
+#strings
+#time
+
+pub struct VerifyReport {
+    pub ok bool
+    pub version string
+    pub dir string
+    pub checked int
+    pub passed int
+    pub failed int
+    pub message string
+}
+
+pub struct UpdateResult {
+    pub ok bool
+    pub updated bool
+    pub installed_ver string
+    pub remote_ver string
+    pub message string
+}
+
+pub fn verify_assets_dir(dir &string) VerifyReport {
+    m := load_installed_manifest(dir)
+    if !m.valid {
+        << VerifyReport{ok: false, version: "", dir: *dir + "", checked: 0, passed: 0, failed: 1, message: "missing or invalid manifest.xun"}
+    }
+    $passed := 0
+    $failed := 0
+    $first_err := ""
+    for i in 0:m.files.len {
+        ent := &m.files[i]
+        fp := plat_join(dir, &ent.path)
+        data := os.read(fp) >>> (err) {
+            failed += 1
+            if first_err.len == 0 { first_err = "missing " + ent.path + ": " + err.msg() }
+            ->
+        }
+        if ent.size > 0 && data.len != ent.size {
+            failed += 1
+            if first_err.len == 0 { first_err = "size mismatch " + ent.path }
+            ->
+        }
+        if ent.sha256.len == 64 {
+            actual := sha256.sum256(data)
+            if actual != ent.sha256 {
+                failed += 1
+                if first_err.len == 0 { first_err = "sha256 mismatch " + ent.path }
+                ->
+            }
+        }
+        passed += 1
+    }
+    ok := failed == 0 && passed > 0
+    $msg := "OK (" + str(passed) + "/" + str(m.files.len) + " verified)"
+    if !ok {
+        if first_err.len > 0 { msg = first_err }
+        else { msg = "no files verified" }
+    }
+    << VerifyReport{ok: ok, version: m.version + "", dir: *dir + "", checked: m.files.len, passed: passed, failed: failed, message: msg}
+}
+
+fn http_get_bytes(url string) string {
+    $client := http.new_client()
+    client.set_timeout(30 * time.second())
+    client.max_response_bytes = 67108864
+    resp := client.get(url) >>> (err) {
+        _ := err
+        << ""
+    }
+    if resp.status_code != 200 { << "" }
+    << resp.body + ""
+}
+
+fn parse_sha256_sum(sums &string, filename &string) string {
+    lines := strings.split(sums, "\n")
+    for i in 0:lines.len {
+        line := strings.trim_space(&lines[i])
+        if line.len < 66 { -> }
+        hex_part := core.to_lower_ascii(&line[0:64])
+        $nm := strings.trim_space(&line[64:line.len])
+        if strings.has_prefix(&nm, "*") { nm = nm[1:nm.len] }
+        if strings.has_prefix(&nm, "./") { nm = nm[2:nm.len] }
+        if nm == *filename { << hex_part }
+    }
+    << ""
+}
+
+fn extract_tar_gz_safe(gz_bytes &string, stage_dir &string) bool {
+    plain := gzip.decompress_limit(gz_bytes, 134217728) >>> (err) {
+        _ := err
+        << false
+    }
+    $reader := tar.new_reader(&plain)
+    $count := 0
+    while count < 4096 {
+        count += 1
+        ent := reader.next() >>> (err) {
+            if err.msg() == "EOF" { << count > 1 }
+            << false
+        }
+        rel := strings.trim_space(&ent.name)
+        if rel.len == 0 || rel == "." { -> }
+        if strings.has_prefix(&rel, "/") || strings.index_of(&rel, "..") >= 0 { << false }
+        full := plat_join(stage_dir, &rel)
+        if ent.typeflag == tar.TYPE_DIR {
+            if !ensure_dir(full) { << false }
+        } else if ent.typeflag == 0 || ent.typeflag == tar.TYPE_REG {
+            if !ensure_dir(plat_parent(&full)) { << false }
+            _ := os.write(full, ent.body + "") >>> (err) {
+                _ := err
+                << false
+            }
+        }
+    }
+    << false
+}
+
+fn find_latest_version_from_file_dir(local_dir &string) string {
+    mf_name := "manifest.xun"
+    mf_raw := try_read(plat_join(local_dir, &mf_name), "")
+    if mf_raw.len > 0 {
+        m := core.parse_asset_manifest(&mf_raw)
+        if m.valid { << m.version }
+    }
+    sums_name := "SHA256SUMS"
+    sums := try_read(plat_join(local_dir, &sums_name), "")
+    lines := strings.split(&sums, "\n")
+    for i in 0:lines.len {
+        idx := strings.index_of(&lines[i], "assets-")
+        if idx >= 0 {
+            rest := lines[i][idx + 10 : lines[i].len]
+            end := strings.index_of(&rest, ".tar.gz")
+            if end > 0 { << rest[0:end] }
+        }
+    }
+    << ""
+}
+
+fn fetch_remote_latest_version() string {
+    raw := http_get_bytes("https://api.github.com/repos/nouoxu/assets/releases/latest")
+    if raw.len == 0 { << "" }
+    doc := json.parse(&raw) >>> (err) {
+        _ := err
+        << ""
+    }
+    root := doc.root()
+    tn := doc.get(root, "tag_name")
+    if tn < 0 { << "" }
+    tag := doc.as_string(tn) >>> (err) {
+        _ := err
+        << ""
+    }
+    if strings.has_prefix(&tag, "v") || strings.has_prefix(&tag, "V") {
+        << tag[1:tag.len]
+    }
+    << tag
+}
+
+fn rm_all_quiet(path string) bool {
+    _ := os.remove_all(path) >>> (err) {
+        _ := err
+        << false
+    }
+    << true
+}
+
+fn atomic_swap_dir(stage &string, dest &string) bool {
+    parent := plat_parent(dest)
+    parent_copy := parent + ""
+    _ := ensure_dir(parent_copy)
+    bak := parent + "/.assets-bak"
+    _ := os.remove_all(bak + "") >>> (err) {
+        _ := err
+        << false
+    }
+    had := file_exists(dest)
+    if had {
+        _ := os.rename(*dest + "", bak + "") >>> (err) {
+            _ := err
+            << false
+        }
+    }
+    _ := os.rename(*stage + "", *dest + "") >>> (err) {
+        _ := err
+        if had {
+            _ := os.rename(bak + "", *dest + "") >>> (e2) {
+                _ := e2
+                << false
+            }
+        }
+        << false
+    }
+    if had {
+        _ := os.remove_all(bak + "") >>> (err) {
+            _ := err
+            << true
+        }
+    }
+    << true
+}
+
+pub fn check_or_update_assets(dir &string, mirror_url &string, target_ver &string, apply bool, force bool) UpdateResult {
+    inst_m := load_installed_manifest(dir)
+    $inst_ver := "0.0.0"
+    if inst_m.valid { inst_ver = inst_m.version + "" }
+
+    $remote_ver := strings.trim_space(target_ver)
+    if strings.has_prefix(&remote_ver, "v") || strings.has_prefix(&remote_ver, "V") {
+        remote_ver = remote_ver[1:remote_ver.len]
+    }
+    is_file := strings.has_prefix(mirror_url, "file://")
+    $base_path := ""
+    if is_file {
+        base_path = (*mirror_url)[7:mirror_url.len]
+    }
+
+    if remote_ver.len == 0 {
+        if is_file {
+            remote_ver = find_latest_version_from_file_dir(&base_path)
+        } else {
+            remote_ver = fetch_remote_latest_version()
+        }
+    }
+    if remote_ver.len == 0 {
+        << UpdateResult{ok: false, updated: false, installed_ver: inst_ver, remote_ver: "", message: "unable to determine remote assets version"}
+    }
+
+    cmp := core.compare_semver(&inst_ver, &remote_ver)
+    if !force && cmp >= 0 {
+        << UpdateResult{ok: true, updated: false, installed_ver: inst_ver, remote_ver: remote_ver, message: "already up to date (v" + inst_ver + ")"}
+    }
+    if !apply {
+        << UpdateResult{ok: true, updated: false, installed_ver: inst_ver, remote_ver: remote_ver, message: "update available: v" + inst_ver + " -> v" + remote_ver}
+    }
+
+    tgz_name := "assets-" + remote_ver + ".tar.gz"
+    $gz_bytes := ""
+    $sums := ""
+    if is_file {
+        if strings.has_suffix(&base_path, ".tar.gz") {
+            gz_bytes = try_read(base_path, "")
+            parent := plat_parent(&base_path)
+            s_nm := "SHA256SUMS"
+            sums = try_read(plat_join(&parent, &s_nm), "")
+        } else {
+            gz_bytes = try_read(plat_join(&base_path, &tgz_name), "")
+            s_nm := "SHA256SUMS"
+            sums = try_read(plat_join(&base_path, &s_nm), "")
+        }
+    } else {
+        $base_url := core.DEFAULT_RELEASE_BASE + "/v" + remote_ver
+        if mirror_url.len > 0 {
+            base_url = *mirror_url + "/v" + remote_ver
+        }
+        gz_bytes = http_get_bytes(base_url + "/" + tgz_name)
+        sums = http_get_bytes(base_url + "/SHA256SUMS")
+    }
+    if gz_bytes.len == 0 {
+        << UpdateResult{ok: false, updated: false, installed_ver: inst_ver, remote_ver: remote_ver, message: "failed to fetch " + tgz_name}
+    }
+    if sums.len > 0 {
+        want_sha := parse_sha256_sum(&sums, &tgz_name)
+        if want_sha.len == 64 {
+            got_sha := sha256.sum256(gz_bytes)
+            if got_sha != want_sha {
+                << UpdateResult{ok: false, updated: false, installed_ver: inst_ver, remote_ver: remote_ver, message: "archive SHA-256 mismatch"}
+            }
+        }
+    }
+
+    $target_dir := *dir + ""
+    $fallback_note := ""
+    $parent := plat_parent(&target_dir)
+    $parent_copy := parent + ""
+    $stage := parent + "/.assets-stage"
+    $stage_ok := ensure_dir(parent_copy)
+    if stage_ok {
+        stage_ok = rm_all_quiet(stage + "")
+    }
+    if !stage_ok || !ensure_dir(stage + "") {
+        user_dir := shared_assets_dir_default()
+        if target_dir != user_dir {
+            target_dir = user_dir + ""
+            parent = plat_parent(&target_dir)
+            parent_copy = parent + ""
+            stage = parent + "/.assets-stage"
+            fallback_note = " (system dir not writable; installed to user dir " + target_dir + ")"
+            _ := rm_all_quiet(stage + "")
+            if !ensure_dir(parent_copy) || !ensure_dir(stage + "") {
+                << UpdateResult{ok: false, updated: false, installed_ver: inst_ver, remote_ver: remote_ver, message: "failed to prepare staging dir in " + target_dir}
+            }
+        } else {
+            << UpdateResult{ok: false, updated: false, installed_ver: inst_ver, remote_ver: remote_ver, message: "failed to prepare staging dir"}
+        }
+    }
+    if !extract_tar_gz_safe(&gz_bytes, &stage) {
+        _ := os.remove_all(stage + "") >>> (err) {
+            _ := err
+            << UpdateResult{ok: false, updated: false, installed_ver: inst_ver, remote_ver: remote_ver, message: "extract failed"}
+        }
+        << UpdateResult{ok: false, updated: false, installed_ver: inst_ver, remote_ver: remote_ver, message: "failed to extract " + tgz_name}
+    }
+    vr := verify_assets_dir(&stage)
+    if !vr.ok {
+        _ := os.remove_all(stage + "") >>> (err) {
+            _ := err
+            << UpdateResult{ok: false, updated: false, installed_ver: inst_ver, remote_ver: remote_ver, message: "staged verify failed: " + vr.message}
+        }
+        << UpdateResult{ok: false, updated: false, installed_ver: inst_ver, remote_ver: remote_ver, message: "staged verify failed: " + vr.message}
+    }
+    if !atomic_swap_dir(&stage, &target_dir) {
+        user_dir := shared_assets_dir_default()
+        if target_dir != user_dir && atomic_swap_dir(&stage, &user_dir) {
+            target_dir = user_dir + ""
+            fallback_note = " (system dir not writable; installed to user dir " + target_dir + ")"
+        } else {
+            << UpdateResult{ok: false, updated: false, installed_ver: inst_ver, remote_ver: remote_ver, message: "failed to install into " + target_dir}
+        }
+    }
+    msg := "updated assets v" + inst_ver + " -> v" + remote_ver + fallback_note
+    << UpdateResult{ok: true, updated: true, installed_ver: remote_ver + "", remote_ver: remote_ver + "", message: msg}
+}
