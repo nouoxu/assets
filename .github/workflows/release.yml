@@ -131,9 +131,9 @@ jobs:
           RPM="$(ls dist/staged/xu-assets-*.rpm | head -n 1)"
           SETUP="$(ls dist/staged/Assets-*-${{ matrix.target }}-setup | head -n 1)"
           dpkg-deb --info "$DEB"
-          dpkg-deb --contents "$DEB" | grep -q "/usr/share/xu/assets/fonts/font.ttf"
+          dpkg-deb --contents "$DEB" | grep -F "/usr/share/xu/assets/fonts/font.ttf" >/dev/null
           rpm -qip "$RPM"
-          rpm -qlp "$RPM" | grep -q "/usr/share/xu/assets/fonts/font.ttf"
+          rpm -qlp "$RPM" | grep -F "/usr/share/xu/assets/fonts/font.ttf" >/dev/null
           sudo dpkg -i "$DEB"
           /usr/bin/assets --smoke
           sudo dpkg -r xu-assets
