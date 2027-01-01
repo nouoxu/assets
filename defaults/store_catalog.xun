@@ -3,13 +3,13 @@ schema_version: 1
 updated_at: "2027-01-01"
 source: https://assets.xulang.org/catalog.xun
 sponsor_url: https://ko-fi.com/ripetap
-support_email: support@ripetap.com
+support_email: nouoxu@gmail.com
 apps:
   - id: org.xulang.folio
     name: Folio
     name_zh: 归藏
     category: Utilities
-    version: !ver 0.1.0
+    version: !ver 0.1.1
     repo: nouoxu/folio
     bin: folio
     archive_pattern: "{bin}-{version}-{target}.{ext}"
@@ -22,7 +22,7 @@ apps:
     name: Forge
     name_zh: 天工
     category: Development
-    version: !ver 0.3.8
+    version: !ver 0.3.9
     repo: nouoxu/forge
     bin: forge
     archive_pattern: "{bin}-{version}-{target}.{ext}"
@@ -35,7 +35,7 @@ apps:
     name: Prompt
     name_zh: 令台
     category: Development
-    version: !ver 0.3.9
+    version: !ver 0.3.10
     repo: nouoxu/prompt
     bin: prompt
     archive_pattern: "{bin}-{version}-{target}.{ext}"
@@ -49,7 +49,7 @@ apps:
     name: Horizon
     name_zh: 观澜
     category: Internet
-    version: !ver 0.21.4
+    version: !ver 0.21.5
     repo: nouoxu/horizon
     bin: horizon
     archive_pattern: "{bin}-{version}-{target}.{ext}"
@@ -101,7 +101,7 @@ apps:
     name: Xu Assets & Store
     name_zh: 锐派资源与商店
     category: System
-    version: !ver 0.1.0
+    version: !ver 0.1.1
     repo: nouoxu/assets
     bin: assets
     archive_pattern: "assets-{version}-{target}.{ext}"

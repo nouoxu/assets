@@ -619,7 +619,7 @@ def build_deb(out_dir: Path, target: str, version: str, stage_dir: Path, make_ar
             "Priority: optional\n"
             f"Architecture: {deb_arch}\n"
             f"Installed-Size: {installed_kb}\n"
-            "Maintainer: Xu Language Project <support@ripetap.com>\n"
+            "Maintainer: Xu Language Project <nouoxu@gmail.com>\n"
             "Homepage: https://assets.xulang.org\n"
             "Description: Xu App Store & Shared Resource Pack\n"
             " Versioned shared fonts, skins, lookup tables, unified system settings,\n"
@@ -724,7 +724,7 @@ def assemble_release(staged_dir: Path, out_dir: Path, tag: str, commit: str, rec
         f"- **Pinned Xu SDK**: `v{xu_ver}`",
         f"- **Source commit**: `{commit}`",
         f"- **Catalog URL**: https://assets.xulang.org/catalog.xun",
-        f"- **Feedback Email**: `support@ripetap.com`",
+        f"- **Feedback Email**: `nouoxu@gmail.com`",
         "",
         "All **Xu App Store** installers (`Assets-*-windows-*-setup.exe`, `Assets-*-linux-*-setup`, `xu-assets_*.deb`, `xu-assets-*.rpm`, `.dmg`, `.pkg`, portable `.tar.gz`/`.zip`) bundle the complete shared resources (`fonts/`, `skins/`, `tables/`, `defaults/`, `brand/`, `manifest.xun`) inside the package. Windows installs per-user into `%LOCALAPPDATA%\\Xu\\assets` with zero administrator privileges required; Debian/RPM packages install shared assets to `/usr/share/xu/assets`.",
         "",

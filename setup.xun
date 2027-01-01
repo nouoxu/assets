@@ -3,7 +3,7 @@
 # are bundled directly inside the Store installer payload (no extra download).
 name: Xu App Store
 id: org.xulang.assets
-version: !ver 0.1.0
+version: !ver 0.1.1
 publisher: Xu Language Project
 description: Xu App Store with bundled shared fonts, skins, lookup tables, unified system config & brand assets
 homepage: https://assets.xulang.org

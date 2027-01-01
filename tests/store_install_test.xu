@@ -100,7 +100,7 @@ fn main() int {
     frg_i := core.find_store_app(&cat, &"org.xulang.forge")
     assert_true($&t, frg_i >= 0, "find forge by id")
     if frg_i >= 0 {
-        assert_eq_s($&t, core.render_archive_name(&cat.apps[frg_i], &"windows-x64", &"zip"), "forge-0.3.8-windows-x64.zip", "forge windows zip pattern")
+        assert_eq_s($&t, core.render_archive_name(&cat.apps[frg_i], &"windows-x64", &"zip"), "forge-0.3.9-windows-x64.zip", "forge windows zip pattern")
     }
     prm_i := core.find_store_app(&cat, &"prompt")
     assert_true($&t, prm_i >= 0, "find prompt")

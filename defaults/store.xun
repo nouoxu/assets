@@ -1,4 +1,4 @@
-# Xu App Store source & update configuration (org.xulang.assets v0.1.0)
+# Xu App Store source & update configuration (org.xulang.assets v0.1.1)
 schema_version: 1
 catalog_url: https://assets.xulang.org/catalog.xun
 assets_base_url: https://assets.xulang.org
@@ -8,4 +8,4 @@ refresh_interval_hours: 12
 verify_sha256: !b true
 sponsor_qr_asset: brand/sponsor_qr.png
 sponsor_url: https://ko-fi.com/ripetap
-support_email: support@ripetap.com
+support_email: nouoxu@gmail.com

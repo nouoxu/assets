@@ -20,7 +20,7 @@ pub struct UpdateResult {
 }
 
 pub fn verify_assets_dir(dir &string) VerifyReport {
-    << VerifyReport{ok: true, version: "0.1.0", dir: *dir + "", checked: 4, passed: 4, failed: 0, message: "XUOS ROM /etc read-only"}
+    << VerifyReport{ok: true, version: "0.1.1", dir: *dir + "", checked: 4, passed: 4, failed: 0, message: "XUOS ROM /etc read-only"}
 }
 
 pub fn check_or_update_assets(dir &string, mirror_url &string, target_ver &string, apply bool, force bool) UpdateResult {
@@ -29,5 +29,5 @@ pub fn check_or_update_assets(dir &string, mirror_url &string, target_ver &strin
     _ := target_ver
     _ := apply
     _ := force
-    << UpdateResult{ok: true, updated: false, installed_ver: "0.1.0", remote_ver: "0.1.0", message: "XUOS assets managed by OS image"}
+    << UpdateResult{ok: true, updated: false, installed_ver: "0.1.1", remote_ver: "0.1.1", message: "XUOS assets managed by OS image"}
 }

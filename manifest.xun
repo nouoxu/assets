@@ -1,10 +1,10 @@
 id: org.xulang.assets
 name: Xu Shared Assets
-version: !ver 0.1.0
+version: !ver 0.1.1
 schema_version: 1
 min_xu_version: 0.21.12
 file_count: 15
-total_bytes: 2440014
+total_bytes: 2440009
 files:
   - path: "brand/logo.png"
     sha256: "6bb31ec9207e9d8c1ef00988d80f9890c6acc244e9d7aa6f046d99b6478bb8f8"
@@ -13,13 +13,13 @@ files:
     sha256: "a8c4803fe0763b0f8db4ddecf25480f27ddebd2f37b421d2660bc5715e61bccf"
     size: 93873
   - path: "defaults/store.xun"
-    sha256: "77d5e7590410385888bc463ce51b31634c58a14ae81d252047bec415801b0f65"
-    size: 385
+    sha256: "0170911fba2d41c98ac13ae035e9d14781322d5983721b415f23a1ed2a86261c"
+    size: 382
   - path: "defaults/store_catalog.xun"
-    sha256: "1cb9d9b4048d427efc862eb19c585e273420383d3a4bf8bf77ac1d4fe7e99291"
-    size: 3713
+    sha256: "6282fc013b3a1be28698549745acf57643b000bd84905016f47c5b72d4512249"
+    size: 3711
   - path: "defaults/system.xun"
-    sha256: "34a04c47473f819f2cde6315a6db6362479fba05604ff3fc12d4a0c39083e2bf"
+    sha256: "b8bcd322a286d77e1465bd27eba880a7341f22b2322207c1e34ab98c128b9d52"
     size: 465
   - path: "defaults/window_controls.conf"
     sha256: "d0a08c96965b76fbaec2c10e88ef6d7d407e548b39aabe3774b9dcd704f1cfd4"

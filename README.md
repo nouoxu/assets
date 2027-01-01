@@ -1,6 +1,6 @@
 # `assets` — Xu App Store, Shared Resource Pack & Unified System Config
 
-`assets` (`org.xulang.assets`, `v0.1.0`) is the **Xu App Store** and versioned shared resource pack / unified system configuration center for the Xu desktop & XUOS ecosystem (`folio`, `forge`, `prompt`, `horizon`, `xubox`, `nexus`, `xum`, and `xuos`).
+`assets` (`org.xulang.assets`, `v0.1.1`) is the **Xu App Store** and versioned shared resource pack / unified system configuration center for the Xu desktop & XUOS ecosystem (`folio`, `forge`, `prompt`, `horizon`, `xubox`, `nexus`, `xum`, and `xuos`).
 
 Every Store installer bundles the complete shared resource pack once, so companion apps stay lightweight with zero duplicate fonts.
 
@@ -21,7 +21,7 @@ Every Store installer bundles the complete shared resource pack once, so compani
 - Default store config: `https://assets.xulang.org/store.xun`
 - Sponsor QR (CN): `https://assets.xulang.org/sponsor_qr.png`
 - International support (Ko-fi): `https://ko-fi.com/ripetap`
-- Customer feedback email: `support@ripetap.com`
+- Customer feedback email: `nouoxu@gmail.com`
 
 ## Usage
 
@@ -48,11 +48,11 @@ Download from [GitHub Releases](https://github.com/nouoxu/assets/releases/latest
 
 | Platform | Packages | Notes |
 | --- | --- | --- |
-| **macOS** (`arm64` / `x64`) | `Assets-0.1.0-macos-*.dmg` / `.pkg` / `-app.tar.gz` | `Assets.app` (also via `brew install --cask nouoxu/tap/assets`) |
-| **Windows** (`x64` / `arm64`) | `Assets-0.1.0-windows-*-setup.exe` / `.zip` | Per-user `asInvoker` install into `%LOCALAPPDATA%\Xu\assets` (**no admin required**) |
-| **Linux** (`x64` / `arm64` / `riscv64` / `loongarch64`) | `xu-assets_0.1.0_*.deb` / `xu-assets-0.1.0-1.*.rpm` / `Assets-0.1.0-linux-*-setup` / `.tar.gz` | `.deb`/`.rpm` install shared assets to `/usr/share/xu/assets`; `-setup` installs per-user |
-| **XUOS** (`xuos-x64` / `xuos-arm64`) | `assets-0.1.0-xuos-*.tar.gz` | Freestanding Ring-3 `.xex` |
-| **Resource Pack Only** | `assets-0.1.0.tar.gz` / `.tar.zst` | Deterministic SHA-256 verified archive for CI & automated setups |
+| **macOS** (`arm64` / `x64`) | `Assets-0.1.1-macos-*.dmg` / `.pkg` / `-app.tar.gz` | `Assets.app` (also via `brew install --cask nouoxu/tap/assets`) |
+| **Windows** (`x64` / `arm64`) | `Assets-0.1.1-windows-*-setup.exe` / `.zip` | Per-user `asInvoker` install into `%LOCALAPPDATA%\Xu\assets` (**no admin required**) |
+| **Linux** (`x64` / `arm64` / `riscv64` / `loongarch64`) | `xu-assets_0.1.1_*.deb` / `xu-assets-0.1.1-1.*.rpm` / `Assets-0.1.1-linux-*-setup` / `.tar.gz` | `.deb`/`.rpm` install shared assets to `/usr/share/xu/assets`; `-setup` installs per-user |
+| **XUOS** (`xuos-x64` / `xuos-arm64`) | `assets-0.1.1-xuos-*.tar.gz` | Freestanding Ring-3 `.xex` |
+| **Resource Pack Only** | `assets-0.1.1.tar.gz` / `.tar.zst` | Deterministic SHA-256 verified archive for CI & automated setups |
 
 ## Build & Verify
 

@@ -2,7 +2,7 @@
 
 #strings
 
-pub const SUPPORT_EMAIL = "support@ripetap.com"
+pub const SUPPORT_EMAIL = "nouoxu@gmail.com"
 pub const DEFAULT_STORE_CATALOG_URL = "https://assets.xulang.org/catalog.xun"
 pub const DEFAULT_ASSETS_BASE_URL = "https://assets.xulang.org"
 pub const SPONSOR_QR_REL = "brand/sponsor_qr.png"
@@ -173,7 +173,7 @@ pub fn default_store_catalog() StoreCatalog {
     $apps := []StoreAppEntry{}
     apps.push(StoreAppEntry{
         id: "org.xulang.folio", name: "Folio", name_zh: "归藏", category: "Utilities",
-        version: "0.1.0", repo: "nouoxu/folio", bin: "folio",
+        version: "0.1.1", repo: "nouoxu/folio", bin: "folio",
         archive_pattern: "{bin}-{version}-{target}.{ext}", sums_file: "SHA256SUMS.txt", extra_bins: "",
         homepage: "https://folio.xulang.org", accent: "38BDF8",
         summary: "File explorer with tags and FolioIdx search engine",
@@ -181,7 +181,7 @@ pub fn default_store_catalog() StoreCatalog {
     })
     apps.push(StoreAppEntry{
         id: "org.xulang.forge", name: "Forge", name_zh: "天工", category: "Development",
-        version: "0.3.8", repo: "nouoxu/forge", bin: "forge",
+        version: "0.3.9", repo: "nouoxu/forge", bin: "forge",
         archive_pattern: "{bin}-{version}-{target}.{ext}", sums_file: "SHA256SUMS.txt", extra_bins: "",
         homepage: "https://forge.xulang.org", accent: "FB923C",
         summary: "Pure-Xu cross-platform code and text editor",
@@ -189,7 +189,7 @@ pub fn default_store_catalog() StoreCatalog {
     })
     apps.push(StoreAppEntry{
         id: "org.xulang.prompt", name: "Prompt", name_zh: "令台", category: "Development",
-        version: "0.3.9", repo: "nouoxu/prompt", bin: "prompt",
+        version: "0.3.10", repo: "nouoxu/prompt", bin: "prompt",
         archive_pattern: "{bin}-{version}-{target}.{ext}", sums_file: "SHA256SUMS.txt", extra_bins: "xush",
         homepage: "https://prompt.xulang.org", accent: "FF385C",
         summary: "GPU terminal emulator, VT500 engine and xush shell",
@@ -197,7 +197,7 @@ pub fn default_store_catalog() StoreCatalog {
     })
     apps.push(StoreAppEntry{
         id: "org.xulang.horizon", name: "Horizon", name_zh: "观澜", category: "Internet",
-        version: "0.21.4", repo: "nouoxu/horizon", bin: "horizon",
+        version: "0.21.5", repo: "nouoxu/horizon", bin: "horizon",
         archive_pattern: "{bin}-{version}-{target}.{ext}", sums_file: "SHA256SUMS.txt", extra_bins: "",
         homepage: "https://horizon.xulang.org", accent: "38BDF8",
         summary: "Pure-Xu web browser and embeddable WebView engine",

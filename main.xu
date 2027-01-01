@@ -11,7 +11,7 @@ fn print_help() {
     println("  assets [--settings]              Open native System Settings GUI")
     println("  assets --store                   Open Xu App Store (with Sponsor QR)")
     println("  assets --sponsor [--qr|--kofi]   Open RipeTap Sponsor (QR in zh, Ko-fi otherwise)")
-    println("  assets --about                   Open About & Feedback (support@ripetap.com)")
+    println("  assets --about                   Open About & Feedback (nouoxu@gmail.com)")
     println("  assets --version                 Print version")
     println("  assets status [--json]           Show installed asset pack & config status")
     println("  assets path                      Print active shared assets directory")
@@ -525,6 +525,6 @@ fn main() int {
     }
     if cmd == "gui" { << run_gui(app.SECT_APPEARANCE, false, "Assets · 系统设置") }
     if cmd == "store-gui" { << run_gui(app.SECT_STORE, false, "Assets · 锐派商店") }
-    if cmd == "about-gui" { << run_gui(app.SECT_STORE, true, "About Assets · support@ripetap.com") }
+    if cmd == "about-gui" { << run_gui(app.SECT_STORE, true, "About Assets · nouoxu@gmail.com") }
     << run_gui(app.SECT_STORE, false, "Assets · 锐派商店")
 }
