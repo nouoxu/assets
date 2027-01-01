@@ -181,7 +181,7 @@ pub fn default_store_catalog() StoreCatalog {
     })
     apps.push(StoreAppEntry{
         id: "org.xulang.forge", name: "Forge", name_zh: "天工", category: "Development",
-        version: "0.3.9", repo: "nouoxu/forge", bin: "forge",
+        version: "0.3.10", repo: "nouoxu/forge", bin: "forge",
         archive_pattern: "{bin}-{version}-{target}.{ext}", sums_file: "SHA256SUMS.txt", extra_bins: "",
         homepage: "https://forge.xulang.org", accent: "FB923C",
         summary: "Pure-Xu cross-platform code and text editor",
@@ -189,7 +189,7 @@ pub fn default_store_catalog() StoreCatalog {
     })
     apps.push(StoreAppEntry{
         id: "org.xulang.prompt", name: "Prompt", name_zh: "令台", category: "Development",
-        version: "0.3.10", repo: "nouoxu/prompt", bin: "prompt",
+        version: "0.3.11", repo: "nouoxu/prompt", bin: "prompt",
         archive_pattern: "{bin}-{version}-{target}.{ext}", sums_file: "SHA256SUMS.txt", extra_bins: "xush",
         homepage: "https://prompt.xulang.org", accent: "FF385C",
         summary: "GPU terminal emulator, VT500 engine and xush shell",
