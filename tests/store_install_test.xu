@@ -134,13 +134,27 @@ fn main() int {
     _ := os.setenv("XU_ASSETS_DIR", assets_d + "") >>> (err) { << 1 }
     _ := os.setenv("XU_SYSTEM_CONFIG", cfg_dir + "/system.xun") >>> (err) { << 1 }
 
-    // 3. Offline file:// .tar.gz install + SHA-256 verification + strip top dir
+    // 3. Offline file:// archive install + SHA-256 verification + strip top dir
+    is_win := xu_target_os() == core.PLAT_WINDOWS
     target := plat.host_target_id()
-    arch_name := "dummyapp-0.2.0-" + target + ".tar.gz"
-    tgz := build_test_tar_gz("dummyapp-0.2.0-" + target, "dummyapp", "#!/bin/sh\necho ok\n")
-    assert_true($&t, tgz.len > 0, "built test tar.gz")
-    sum := sha256.sum256(tgz + "")
-    os.write(mirror + "/" + arch_name, tgz + "") >>> (err) { << 1 }
+    $ext := "tar.gz"
+    $bin_file := "dummyapp"
+    $bad_bin := "badapp"
+    if is_win {
+        ext = "zip"
+        bin_file = "dummyapp.exe"
+        bad_bin = "badapp.exe"
+    }
+    arch_name := "dummyapp-0.2.0-" + target + "." + ext
+    $pkg_bytes := ""
+    if is_win {
+        pkg_bytes = build_test_zip("dummyapp-0.2.0-" + target, bin_file + "", "MZOK")
+    } else {
+        pkg_bytes = build_test_tar_gz("dummyapp-0.2.0-" + target, bin_file + "", "#!/bin/sh\necho ok\n")
+    }
+    assert_true($&t, pkg_bytes.len > 0, "built test archive")
+    sum := sha256.sum256(pkg_bytes + "")
+    os.write(mirror + "/" + arch_name, pkg_bytes + "") >>> (err) { << 1 }
     os.write(mirror + "/SHA256SUMS.txt", sum + "  " + arch_name + "\n") >>> (err) { << 1 }
 
     entry := core.StoreAppEntry{
@@ -152,11 +166,11 @@ fn main() int {
     }
     m_url := "file://" + mirror
     ir := plat.store_install_app(&entry, &m_url)
-    assert_true($&t, ir.ok, "offline tar.gz install ok: " + ir.message)
+    assert_true($&t, ir.ok, "offline archive install ok: " + ir.message)
     assert_true($&t, plat.detect_app_installed(&"dummyapp"), "dummyapp detected installed")
     assert_eq_s($&t, plat.store_installed_version(&"dummyapp"), "0.2.0", "ledger records 0.2.0")
-    assert_true($&t, plat.file_exists(&(apps + "/dummyapp/dummyapp")), "top-level dir stripped on tar.gz extract")
-    assert_true($&t, plat.file_exists(&(bins + "/dummyapp")), "symlink created in bin dir")
+    assert_true($&t, plat.file_exists(&(apps + "/dummyapp/" + bin_file)), "top-level dir stripped on archive extract")
+    assert_true($&t, plat.file_exists(&(bins + "/" + bin_file)), "binary wired in bin dir")
 
     // 4. ZIP extraction test (Windows package code path)
     zbytes := build_test_zip("winapp-1.0.0-windows-x64", "winapp.exe", "MZTEST")
@@ -168,8 +182,8 @@ fn main() int {
     assert_eq_s($&t, plat.try_read(zstage + "/winapp.exe", ""), "MZTEST", "zip extracted bytes exact match")
 
     // 5. SHA-256 tamper rejection
-    bad_name := "badapp-0.1.0-" + target + ".tar.gz"
-    os.write(mirror + "/" + bad_name, tgz + "") >>> (err) { << 1 }
+    bad_name := "badapp-0.1.0-" + target + "." + ext
+    os.write(mirror + "/" + bad_name, pkg_bytes + "") >>> (err) { << 1 }
     os.write(mirror + "/SHA256SUMS.txt", "0000000000000000000000000000000000000000000000000000000000000000  " + bad_name + "\n") >>> (err) { << 1 }
     bad_entry := core.StoreAppEntry{
         id: "org.xulang.bad", name: "BadApp", name_zh: "坏",
@@ -181,15 +195,15 @@ fn main() int {
     br := plat.store_install_app(&bad_entry, &m_url)
     assert_true($&t, !br.ok, "tampered archive rejected")
     assert_true($&t, strings.index_of(&br.message, "SHA-256 mismatch") >= 0, "mismatch message present: " + br.message)
-    assert_true($&t, !plat.file_exists(&(apps + "/badapp/badapp")), "no broken install left behind")
+    assert_true($&t, !plat.file_exists(&(apps + "/badapp/" + bad_bin)), "no broken install left behind")
 
     // 6. Uninstall & refuse deleting assets
     ref := plat.store_uninstall_app(&"assets")
     assert_true($&t, !ref.ok, "refuse uninstalling shared assets")
     ur := plat.store_uninstall_app(&"dummyapp")
     assert_true($&t, ur.ok, "uninstall dummyapp ok: " + ur.message)
-    assert_true($&t, !plat.file_exists(&(apps + "/dummyapp/dummyapp")), "app dir removed on uninstall")
-    assert_true($&t, !plat.file_exists(&(bins + "/dummyapp")), "bin link removed on uninstall")
+    assert_true($&t, !plat.file_exists(&(apps + "/dummyapp/" + bin_file)), "app dir removed on uninstall")
+    assert_true($&t, !plat.file_exists(&(bins + "/" + bin_file)), "bin link removed on uninstall")
     assert_eq_s($&t, plat.store_installed_version(&"dummyapp"), "", "ledger cleared on uninstall")
 
     // 7. Existing user system.xun preserved when syncing defaults

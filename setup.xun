@@ -13,7 +13,6 @@ compression: zstd
 compression_level: 6
 bins:
   - assets.exe
-  - assets.exe
 add_to_path: !b true
 shortcuts: !b true
 desktop_shortcut: !b false

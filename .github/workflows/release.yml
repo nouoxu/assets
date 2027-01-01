@@ -107,6 +107,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/install_xu_sdk.py --target "${{ matrix.target }}" --dest "${{ runner.temp }}/xu-sdk" --github-env
+      - name: Install rpmbuild [Linux]
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm
       - name: Build, test & package Store installer (with bundled shared resources)
         run: |
           mkdir -p build dist/staged
@@ -118,8 +121,28 @@ jobs:
           case "${{ matrix.target }}" in
             macos-*) python3 scripts/package.py --target "${{ matrix.target }}" --bin "build/assets" --out-dir dist/staged --archive --macos-app ;;
             windows-*) python3 scripts/package.py --target "${{ matrix.target }}" --bin "build/assets.exe" --out-dir dist/staged --archive --windows-installer ;;
+            linux-*) python3 scripts/package.py --target "${{ matrix.target }}" --bin "build/assets" --out-dir dist/staged --archive --linux-installer --deb --rpm ;;
             *) python3 scripts/package.py --target "${{ matrix.target }}" --bin "build/assets" --out-dir dist/staged --archive ;;
           esac
+      - name: Verify Linux native installer, .deb & .rpm [Linux]
+        if: runner.os == 'Linux'
+        run: |
+          DEB="$(ls dist/staged/xu-assets_*_*.deb | head -n 1)"
+          RPM="$(ls dist/staged/xu-assets-*.rpm | head -n 1)"
+          SETUP="$(ls dist/staged/Assets-*-${{ matrix.target }}-setup | head -n 1)"
+          dpkg-deb --info "$DEB"
+          dpkg-deb --contents "$DEB" | grep -q "/usr/share/xu/assets/fonts/font.ttf"
+          rpm -qip "$RPM"
+          rpm -qlp "$RPM" | grep -q "/usr/share/xu/assets/fonts/font.ttf"
+          sudo dpkg -i "$DEB"
+          /usr/bin/assets --smoke
+          sudo dpkg -r xu-assets
+          INST="$RUNNER_TEMP/assets-linux-inst"
+          rm -rf "$INST"
+          "$SETUP" --yes --prefix "$INST" --no-modify-path --no-shortcuts
+          test -f "$INST/assets" && test -f "$INST/manifest.xun" && test -f "$INST/fonts/font.ttf" && test -f "$INST/brand/sponsor_qr.png"
+          "$SETUP" --uninstall --yes --prefix "$INST" --no-modify-path --no-shortcuts
+          test ! -d "$INST"
       - name: Verify Windows non-admin silent install & uninstall [Windows]
         if: runner.os == 'Windows'
         run: |
@@ -143,7 +166,10 @@ jobs:
             dist/staged/*.zip
             dist/staged/*.dmg
             dist/staged/*.pkg
+            dist/staged/*.deb
+            dist/staged/*.rpm
             dist/staged/*.exe
+            dist/staged/*-setup
           if-no-files-found: error
 
   build-cross:
@@ -171,6 +197,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install rpmbuild
+        if: startsWith(matrix.target, 'linux-')
+        run: sudo apt-get update && sudo apt-get install -y rpm
       - name: Install pinned Xu SDK
         env:
           GH_TOKEN: ${{ github.token }}
@@ -188,11 +217,21 @@ jobs:
           magic = path.read_bytes()[:4]
           assert magic == (b"XEX\x00" if target.startswith("xuos-") else b"\x7fELF"), f"{target}: {magic!r}"
           PY
-          python3 scripts/package.py --target "$t" --bin "$out" --out-dir dist/staged --archive
+          if [[ "$t" == linux-* ]]; then
+            python3 scripts/package.py --target "$t" --bin "$out" --out-dir dist/staged --archive --linux-installer --deb --rpm
+            dpkg-deb --info dist/staged/xu-assets_*_*.deb
+            rpm -qip dist/staged/xu-assets-*.rpm
+          else
+            python3 scripts/package.py --target "$t" --bin "$out" --out-dir dist/staged --archive
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: assets-staged-${{ matrix.target }}
-          path: dist/staged/*.tar.gz
+          path: |
+            dist/staged/*.tar.gz
+            dist/staged/*.deb
+            dist/staged/*.rpm
+            dist/staged/*-setup
           if-no-files-found: error
 
   publish-release:
