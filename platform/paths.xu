@@ -5,6 +5,10 @@ core #assets/core
 #strings
 
 pub fn try_read(path string, fallback string) string {
+    if xu_target_os() == core.PLAT_XUOS {
+        vmo_raw := plat_fast_read(&path)
+        if vmo_raw.len > 0 { << vmo_raw }
+    }
     << os.read(path) >>> (err) {
         _ := err
         << fallback
@@ -12,6 +16,9 @@ pub fn try_read(path string, fallback string) string {
 }
 
 pub fn file_exists(path &string) bool {
+    if xu_target_os() == core.PLAT_XUOS {
+        if plat_fast_exists(path) >= 0 { << true }
+    }
     _ := os.stat(*path + "") >>> (err) {
         _ := err
         << false
@@ -177,7 +184,7 @@ pub fn system_config_path() string {
 
 pub fn win_ctrl_conf_path() string {
     os_id := xu_target_os()
-    if os_id == core.PLAT_XUOS { << "/tmp/desktop.conf" }
+    if os_id == core.PLAT_XUOS { << "/tmp/xu/window_controls.conf" }
     sc := system_config_path()
     parent := plat_parent(&sc)
     nm := "window_controls.conf"
@@ -212,6 +219,8 @@ pub fn load_system_config() core.SystemConfig {
     if xu_target_os() == core.PLAT_XUOS {
         raw_tmp := try_read("/tmp/xu/system.xun", "")
         if raw_tmp.len > 0 { << core.parse_system_xun(&raw_tmp) }
+        raw_def := try_read("/etc/defaults/system.xun", "")
+        if raw_def.len > 0 { << core.parse_system_xun(&raw_def) }
         raw_etc := try_read("/etc/xu/system.xun", "")
         if raw_etc.len > 0 { << core.parse_system_xun(&raw_etc) }
         << core.default_system_config()
@@ -223,7 +232,18 @@ pub fn load_system_config() core.SystemConfig {
     << core.default_system_config()
 }
 
+fn mkdir_quiet(dir string) {
+    _ := os.mkdir_all(dir) >>> (err) {
+        _ := err
+        <<
+    }
+}
+
 pub fn save_system_config(cfg &core.SystemConfig) bool {
+    if xu_target_os() == core.PLAT_XUOS {
+        mkdir_quiet("/tmp/xu")
+        plat_sync_locale(&cfg.locale)
+    }
     ok1 := atomic_write(system_config_path(), core.serialize_system_xun(cfg))
     ok2 := atomic_write(win_ctrl_conf_path(), core.serialize_win_ctrl_conf(cfg))
     << ok1 && ok2

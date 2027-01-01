@@ -1,6 +1,8 @@
 @assets/platform
 $xuos
 
+core #assets/core
+
 pub const EV_NONE = 0
 pub const EV_CLOSE = 1
 pub const EV_CLICK = 2
@@ -16,31 +18,281 @@ pub struct UiEvent {
 
 pub struct DesktopWin {
     pub active bool
+    pub fb_va u64
+    pub fb_w int
+    pub fb_h int
+    pub win_w int
+    pub win_h int
+    pub ox int
+    pub oy int
+    pub maximized bool
+    pub ibuf []u8
+    pub ibuf_len int
+    pub ibuf_off int
 }
 
-pub fn desktop_win_empty() DesktopWin { << DesktopWin{active: false} }
-pub fn desktop_sleep_ms(ms int) { _ := ms }
+static $g_xuos_open_app [6]u64 = [6]u64{u64(0), u64(0), u64(0), u64(0), u64(0), u64(0)}
+static $g_xuos_open_app_len int = 0
+static $g_xuos_open_url [12]u64 = [12]u64{
+    u64(0), u64(0), u64(0), u64(0), u64(0), u64(0),
+    u64(0), u64(0), u64(0), u64(0), u64(0), u64(0)
+}
+static $g_xuos_open_url_len int = 0
+static $g_xuos_req_close bool = false
+
+pub fn plat_fast_read(path &string) string {
+    << xuos_vfs_read_vmo(path)
+}
+
+pub fn plat_fast_exists(path &string) int {
+    << xuos_vfs_stat_size(path)
+}
+
+pub fn plat_sync_locale(loc &string) {
+    _ := xuos_locale_set(loc)
+}
+
+pub fn xuos_get_locale() string { << xuos_locale_get() }
+pub fn xuos_set_locale(loc &string) bool { << xuos_locale_set(loc) }
+pub fn xuos_get_telemetry(kind int) string { << xuos_telemetry(kind) }
+pub fn xuos_recv_bootstrap(out_tag $&u64) string { << xuos_bootstrap_recv(out_tag) }
+pub fn xuos_power_op(op int) bool { << xuos_power_ctrl(op) }
+pub fn xuos_probe_input() bool {
+    $probe := [32]u8{}
+    unsafe { << xuos_ring_input_poll((($&probe[0]) as *raw u8) as u64, 32) >= 0 }
+}
+pub fn xuos_probe_net_denied() bool {
+    $out := ""
+    w := "GET /"
+    << !xuos_tcp_close() && xuos_tcp_read(16, $&out) == -4 && xuos_tcp_write(&w) == -4 && xuos_tcp_handle() == -4
+}
+
+pub fn xuos_request_open_app(bin_name &string) {
+    unsafe {
+        $n := bin_name.len
+        if n > 47 { n = 47 }
+        p := (($&g_xuos_open_app[0]) as *raw u64) as *raw u8
+        for i in 0:n {
+            *(((p as usize) + usize(i)) as *raw u8) = u8((*bin_name)[i] & 255)
+        }
+        g_xuos_open_app_len = n
+        g_xuos_req_close = true
+    }
+}
+
+pub fn xuos_request_open_url(url &string) {
+    unsafe {
+        $n := url.len
+        if n > 95 { n = 95 }
+        p := (($&g_xuos_open_url[0]) as *raw u64) as *raw u8
+        for i in 0:n {
+            *(((p as usize) + usize(i)) as *raw u8) = u8((*url)[i] & 255)
+        }
+        g_xuos_open_url_len = n
+        g_xuos_req_close = true
+    }
+}
+
+pub fn xuos_has_pending_handoff() bool {
+    unsafe { << g_xuos_req_close }
+}
+
+pub fn xuos_reset_handoff() {
+    unsafe {
+        g_xuos_open_app_len = 0
+        g_xuos_open_url_len = 0
+        g_xuos_req_close = false
+    }
+}
+
+pub fn xuos_send_exit_reply(theme &string, locale &string) {
+    $msg := "app=assets;theme=" + *theme + ";locale=" + *locale
+    unsafe {
+        if g_xuos_open_app_len > 0 {
+            $app_s := ""
+            p := (($&g_xuos_open_app[0]) as *raw u64) as *raw u8
+            for i in 0:g_xuos_open_app_len {
+                app_s.push_byte(int(*(((p as usize) + usize(i)) as *raw u8)))
+            }
+            msg = msg + ";open_app=" + app_s
+        } else if g_xuos_open_url_len > 0 {
+            $url_s := ""
+            p := (($&g_xuos_open_url[0]) as *raw u64) as *raw u8
+            for i in 0:g_xuos_open_url_len {
+                url_s.push_byte(int(*(((p as usize) + usize(i)) as *raw u8)))
+            }
+            msg = msg + ";url=" + url_s
+        }
+    }
+    if msg.len > 128 { msg = msg[0:128] }
+    _ := xuos_bootstrap_send(&msg)
+}
+
+pub fn desktop_win_empty() DesktopWin {
+    << DesktopWin{
+        active: false, fb_va: u64(0), fb_w: 0, fb_h: 0, win_w: 0, win_h: 0,
+        ox: 0, oy: 0, maximized: false, ibuf: []u8{}, ibuf_len: 0, ibuf_off: 0
+    }
+}
+
+pub fn desktop_sleep_ms(ms int) {
+    xuos_sleep_ms(ms)
+}
+
 pub fn desktop_open(title string, w int, h int) DesktopWin {
     _ := title
-    _ := w
-    _ := h
-    << DesktopWin{active: false}
+    xuos_reset_handoff()
+    $fw := 1280
+    $fh := 800
+    va := xuos_ring_fb_map($&fw, $&fh)
+    if va == u64(0) { << desktop_win_empty() }
+    _ := xuos_fb_set_cursor(0)
+    ox := core.max_i(0, (fw - w) / 2)
+    oy := core.max_i(0, (fh - h) / 2)
+    $ib := []u8{}
+    ib.resize_zero(256)
+    << DesktopWin{
+        active: true,
+        fb_va: va,
+        fb_w: fw,
+        fb_h: fh,
+        win_w: w,
+        win_h: h,
+        ox: ox,
+        oy: oy,
+        maximized: false,
+        ibuf: ib,
+        ibuf_len: 0,
+        ibuf_off: 0
+    }
 }
+
 pub fn desktop_minimize(d &DesktopWin) { _ := d }
+
 pub fn desktop_toggle_maximize(d &DesktopWin) bool {
-    _ := d
-    << false
+    << !d.maximized
 }
+
 pub fn desktop_begin_drag(d &DesktopWin) { _ := d }
+
 pub fn desktop_present(d &DesktopWin, c &Canvas) {
-    _ := d
-    _ := c
+    if !d.active || d.fb_va == u64(0) || c.width <= 0 || c.height <= 0 { << }
+    $is_light := false
+    if c.rgba.len >= 4 {
+        lum := int(c.rgba[0]) + int(c.rgba[1]) + int(c.rgba[2])
+        is_light = lum > 384
+    }
+    bg_px := u32(0xFF000000) | u32(core.sel_i(is_light, 0xDCE3EE, 0x090D16))
+    bd_px := u32(0xFF000000) | u32(core.sel_i(is_light, 0xC3CEE0, 0x262F42))
+    ox := d.ox
+    oy := d.oy
+    cw := c.width
+    ch := c.height
+    fw := d.fb_w
+    fh := d.fb_h
+    unsafe {
+        $y := 0
+        while y < fh {
+            row_ptr := d.fb_va + u64(y * fw * 4)
+            in_vy := y >= oy && y < oy + ch
+            in_bdy := y == oy - 1 || y == oy + ch
+            if !in_vy {
+                $x := 0
+                while x < fw {
+                    $px := bg_px
+                    if in_bdy && x >= ox - 1 && x <= ox + cw { px = bd_px }
+                    *((row_ptr + u64(x * 4)) as *raw u32) = px
+                    x += 1
+                }
+            } else {
+                cy := y - oy
+                src_base := cy * cw * 4
+                $x := 0
+                while x < ox {
+                    $px := bg_px
+                    if x == ox - 1 { px = bd_px }
+                    *((row_ptr + u64(x * 4)) as *raw u32) = px
+                    x += 1
+                }
+                $cx := 0
+                while cx < cw && ox + cx < fw {
+                    si := src_base + cx * 4
+                    r := u32(c.rgba[si])
+                    g := u32(c.rgba[si + 1])
+                    b := u32(c.rgba[si + 2])
+                    *((row_ptr + u64((ox + cx) * 4)) as *raw u32) = u32(0xFF000000) | (r << u32(16)) | (g << u32(8)) | b
+                    cx += 1
+                }
+                $rx := ox + cw
+                while rx < fw {
+                    $px := bg_px
+                    if rx == ox + cw { px = bd_px }
+                    *((row_ptr + u64(rx * 4)) as *raw u32) = px
+                    rx += 1
+                }
+            }
+            y += 1
+        }
+    }
+    _ := xuos_ring_fb_present(0, fh)
 }
+
 pub fn desktop_poll(d $&DesktopWin) UiEvent {
-    _ := d
+    if !d.active { << UiEvent{kind: EV_CLOSE, x: 0, y: 0, key: 0} }
+    if d.ibuf.len < 256 { d.ibuf.resize_zero(256) }
+    unsafe {
+        if g_xuos_req_close {
+            << UiEvent{kind: EV_CLOSE, x: 0, y: 0, key: 0}
+        }
+        if d.ibuf_off + 16 > d.ibuf_len {
+            d.ibuf_off = 0
+            got := xuos_ring_input_poll((($&d.ibuf[0]) as *raw u8) as u64, 256)
+            if got > 0 { d.ibuf_len = got }
+            else { d.ibuf_len = 0 }
+        }
+        $has_move := false
+        $mx := 0
+        $my := 0
+        while d.ibuf_off + 16 <= d.ibuf_len {
+            off := d.ibuf_off
+            ek := int(d.ibuf[off]) | (int(d.ibuf[off + 1]) << 8)
+            ex := int(d.ibuf[off + 4]) | (int(d.ibuf[off + 5]) << 8)
+            ey := int(d.ibuf[off + 8]) | (int(d.ibuf[off + 9]) << 8)
+            ev := int(d.ibuf[off + 12]) | (int(d.ibuf[off + 13]) << 8) | (int(d.ibuf[off + 14]) << 16) | (int(d.ibuf[off + 15]) << 24)
+            d.ibuf_off += 16
+            if ek == 1 {
+                has_move = true
+                mx = ex - d.ox
+                my = ey - d.oy
+                ->
+            }
+            if ek == 2 {
+                btn := ev & 7
+                if btn == 0 || btn == 1 {
+                    << UiEvent{kind: EV_CLICK, x: ex - d.ox, y: ey - d.oy, key: 0}
+                }
+            } else if ek == 6 {
+                code := ev & 0xFFFF
+                mods := (ev >> 16) & 0xFF
+                if (mods & 10) != 0 && (code == 113 || code == 81 || code == 119 || code == 87) {
+                    << UiEvent{kind: EV_CLOSE, x: 0, y: 0, key: 0}
+                }
+                << UiEvent{kind: EV_KEY, x: 0, y: 0, key: code}
+            } else if ek == 13 {
+                << UiEvent{kind: EV_CLOSE, x: 0, y: 0, key: 0}
+            }
+        }
+        if has_move {
+            << UiEvent{kind: EV_MOVE, x: mx, y: my, key: 0}
+        }
+    }
     << UiEvent{kind: EV_NONE, x: 0, y: 0, key: 0}
 }
-pub fn desktop_close(d $&DesktopWin) { d.active = false }
+
+pub fn desktop_close(d $&DesktopWin) {
+    d.active = false
+}
+
 pub fn save_canvas_png(c &Canvas, path string) bool {
     _ := c
     _ := path

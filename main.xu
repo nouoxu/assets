@@ -4,6 +4,7 @@ app #assets/app
 core #assets/core
 plat #assets/platform
 #os
+#strings
 
 fn print_help() {
     println("assets v" + core.APP_VERSION + " (" + core.ASSETS_ID + ") — Unified System Config, Shared Assets & App Store")
@@ -348,7 +349,164 @@ fn run_gui(init_sect int, open_about bool, win_title string) int {
     << 0
 }
 
+fn run_xuos_mode() int {
+    cur_loc := plat.xuos_get_locale()
+    mode_s := plat.xuos_get_telemetry(6)
+    $boot_ipc_ok := false
+    $boot_msg := ""
+    for _ in 0:4 {
+        $tag := u64(0)
+        msg := plat.xuos_recv_bootstrap($&tag)
+        if msg.len == 0 { <- }
+        if tag == u64(0x58455831) && msg == "XEX-BOOT-CAP-OK!" {
+            boot_ipc_ok = true
+        } else if tag == u64(0x58415050) || tag == u64(0x44534B31) {
+            boot_msg = msg + ""
+            if tag == u64(0x44534B31) { boot_ipc_ok = true }
+        }
+    }
+
+    $is_smoke := strings.index_of(&mode_s, "smoke") >= 0
+    env_mode := os.getenv("XUOS_APP_MODE")
+    if strings.index_of(&env_mode, "smoke") >= 0 { is_smoke = true }
+    args := os.args()
+    for ai in 0:args.len {
+        if strings.index_of(&args[ai], "smoke") >= 0 { is_smoke = true }
+    }
+
+    $st := app.init_state()
+    tmp_cfg := "/tmp/xu/system.xun"
+    if !plat.file_exists(&tmp_cfg) && cur_loc.len >= 2 {
+        st.cfg.locale = cur_loc + ""
+    }
+    if boot_msg.len > 0 {
+        parts := strings.split(&boot_msg, ";")
+        for pi in 0:parts.len {
+            eq := strings.index_of(&parts[pi], "=")
+            if eq > 0 {
+                k := parts[pi][0:eq]
+                v := parts[pi][eq + 1 : parts[pi].len]
+                if k == "theme" && (v == "dark" || v == "light") {
+                    st.cfg.theme = v + ""
+                } else if k == "locale" && v.len >= 2 {
+                    st.cfg.locale = v + ""
+                } else if k == "mode" || k == "tab" {
+                    if v == "store" { st.section = app.SECT_STORE }
+                    else if v == "settings" || v == "appearance" { st.section = app.SECT_APPEARANCE }
+                    else if v == "fonts" { st.section = app.SECT_FONTS }
+                    else if v == "window" { st.section = app.SECT_WINDOW }
+                    else if v == "assets" { st.section = app.SECT_ASSETS }
+                    else if v == "about" {
+                        st.section = app.SECT_STORE
+                        st.about_modal = true
+                    } else if v == "sponsor" {
+                        st.section = app.SECT_STORE
+                        st.about_modal = true
+                        st.sponsor_popup = true
+                    }
+                } else if k == "sect" {
+                    st.section = core.clamp_i(core.parse_int_basic(&v, st.section), 0, 5)
+                }
+            }
+        }
+    }
+
+    $win := plat.desktop_open("Assets · 锐派商店与系统设置", app.WIN_W, app.WIN_H)
+    if !win.active {
+        println("[XUASSETS] failed to map zero-copy framebuffer")
+        << 1
+    }
+    $c := plat.new_canvas(app.WIN_W, app.WIN_H) >>> (err) {
+        println("[XUASSETS] canvas failed: " + err.msg())
+        plat.desktop_close($&win)
+        << 1
+    }
+    app.render_settings($&c, &st)
+    plat.desktop_present(&win, &c)
+
+    if is_smoke {
+        h1 := c.fnv_hash()
+        st.cfg.theme = core.sel_s(st.cfg.theme == "light", "dark", "light")
+        st.section = core.sel_i(st.section == app.SECT_STORE, app.SECT_APPEARANCE, app.SECT_STORE)
+        app.render_settings($&c, &st)
+        plat.desktop_present(&win, &c)
+        h2 := c.fnv_hash()
+
+        zcfb_ok := plat.try_read("/dev/fb0", "__RETIRED__") == "__RETIRED__"
+        ninp_ok := plat.xuos_probe_input() && plat.try_read("/dev/input", "__RETIRED__") == "__RETIRED__"
+        zh := "zh-CN"
+        nloc_ok := cur_loc == "en-US" && plat.xuos_set_locale(&zh) && plat.xuos_get_locale() == "zh-CN" && plat.xuos_set_locale(&cur_loc) && plat.xuos_get_locale() == "en-US"
+        npwr_ok := !plat.xuos_power_op(0)
+        nnet_ok := plat.xuos_probe_net_denied() && plat.try_read("/dev/tcp", "__RETIRED__") == "__RETIRED__"
+        adir := "/etc"
+        vr := plat.verify_assets_dir(&adir)
+        nvfs_ok := vr.ok && vr.passed >= 15 && st.sponsor_qr.width == 512 && st.app_logo.width > 0 && c.fonts_ok
+        t0 := plat.xuos_get_telemetry(0)
+        ntel_ok := strings.index_of(&t0, "abi=xuos") >= 0 && strings.index_of(&mode_s, "smoke") >= 0
+        nipc_ok := boot_ipc_ok
+
+        h1_s := str(int(h1 & u64(0x7FFFFFFF)))
+        h2_s := str(int(h2 & u64(0x7FFFFFFF)))
+        println("[XUASSETS] ABI=xuos zcfb=" + str(core.sel_i(zcfb_ok, 1, 0)) +
+                " ninp=" + str(core.sel_i(ninp_ok, 1, 0)) +
+                " nloc=" + str(core.sel_i(nloc_ok, 1, 0)) +
+                " npwr=" + str(core.sel_i(npwr_ok, 1, 0)) +
+                " nnet=" + str(core.sel_i(nnet_ok, 1, 0)) +
+                " nvfs=" + str(core.sel_i(nvfs_ok, 1, 0)) +
+                " ntel=" + str(core.sel_i(ntel_ok, 1, 0)) +
+                " nipc=" + str(core.sel_i(nipc_ok, 1, 0)) +
+                " files=" + str(vr.passed) +
+                " h1=" + h1_s + " h2=" + h2_s + " OK")
+        plat.desktop_close($&win)
+        if h1 == u64(0) || h1 == h2 || !zcfb_ok || !ninp_ok || !nloc_ok || !npwr_ok || !nnet_ok || !nvfs_ok || !ntel_ok || !nipc_ok {
+            << 3
+        }
+        plat.xuos_send_exit_reply(&st.cfg.theme, &st.cfg.locale)
+        << 0
+    }
+
+    while win.active {
+        ev := plat.desktop_poll($&win)
+        if ev.kind == plat.EV_CLOSE { <- }
+        if ev.kind == plat.EV_MOVE {
+            if ev.x != st.hover_x || ev.y != st.hover_y {
+                app.handle_move($&st, ev.x, ev.y)
+                app.render_settings($&c, &st)
+                plat.desktop_present(&win, &c)
+            }
+        } else if ev.kind == plat.EV_CLICK {
+            app.handle_click($&st, ev.x, ev.y)
+            if st.req_close || plat.xuos_has_pending_handoff() { <- }
+            if st.req_min { st.req_min = false }
+            if st.req_max {
+                st.window_maximized = plat.desktop_toggle_maximize(&win)
+                st.req_max = false
+            }
+            if st.req_drag { st.req_drag = false }
+            app.render_settings($&c, &st)
+            plat.desktop_present(&win, &c)
+        } else if ev.kind == plat.EV_KEY && ev.key == 27 {
+            if st.about_modal || st.sponsor_popup {
+                st.about_modal = false
+                st.sponsor_popup = false
+                app.render_settings($&c, &st)
+                plat.desktop_present(&win, &c)
+            } else {
+                <-
+            }
+        } else {
+            plat.desktop_sleep_ms(8)
+        }
+    }
+    plat.desktop_close($&win)
+    plat.xuos_send_exit_reply(&st.cfg.theme, &st.cfg.locale)
+    << 0
+}
+
 fn main() int {
+    if xu_target_os() == core.PLAT_XUOS {
+        << run_xuos_mode()
+    }
     args := os.args()
     $i := 1
     $headless := false

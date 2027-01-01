@@ -29,6 +29,42 @@ pub fn desktop_win_empty() DesktopWin {
     << DesktopWin{active: false, wins: []window.Window{}}
 }
 
+pub fn plat_fast_read(path &string) string {
+    _ := path
+    << ""
+}
+
+pub fn plat_fast_exists(path &string) int {
+    _ := path
+    << -1
+}
+
+pub fn plat_sync_locale(loc &string) { _ := loc }
+pub fn xuos_get_locale() string { << "en-US" }
+pub fn xuos_set_locale(loc &string) bool {
+    _ := loc
+    << false
+}
+pub fn xuos_get_telemetry(kind int) string {
+    _ := kind
+    << ""
+}
+pub fn xuos_recv_bootstrap(out_tag $&u64) string {
+    *out_tag = u64(0)
+    << ""
+}
+pub fn xuos_power_op(op int) bool {
+    _ := op
+    << false
+}
+pub fn xuos_probe_input() bool { << false }
+pub fn xuos_probe_net_denied() bool { << false }
+pub fn xuos_has_pending_handoff() bool { << false }
+pub fn xuos_send_exit_reply(theme &string, locale &string) {
+    _ := theme
+    _ := locale
+}
+
 pub fn desktop_sleep_ms(ms int) {
     if ms > 0 {
         time.sleep(ms * time.millisecond()) >>> (err) {

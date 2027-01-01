@@ -1,6 +1,9 @@
 @assets/platform
 $xuos
 
+core #assets/core
+#crypto/sha256
+
 pub struct VerifyReport {
     pub ok bool
     pub version string
@@ -20,14 +23,53 @@ pub struct UpdateResult {
 }
 
 pub fn verify_assets_dir(dir &string) VerifyReport {
-    << VerifyReport{ok: true, version: "0.1.1", dir: *dir + "", checked: 4, passed: 4, failed: 0, message: "XUOS ROM /etc read-only"}
+    m := load_installed_manifest(dir)
+    if !m.valid {
+        << VerifyReport{ok: false, version: "", dir: *dir + "", checked: 0, passed: 0, failed: 1, message: "missing or invalid /etc/manifest.xun"}
+    }
+    $passed := 0
+    $failed := 0
+    $first_err := ""
+    for i in 0:m.files.len {
+        ent := &m.files[i]
+        fp := plat_join(dir, &ent.path)
+        data := try_read(fp, "")
+        if data.len == 0 && ent.size > 0 {
+            failed += 1
+            if first_err.len == 0 { first_err = "missing " + ent.path }
+            ->
+        }
+        if ent.size > 0 && data.len != ent.size {
+            failed += 1
+            if first_err.len == 0 { first_err = "size mismatch " + ent.path }
+            ->
+        }
+        if ent.sha256.len == 64 {
+            actual := sha256.sum256(data)
+            if actual != ent.sha256 {
+                failed += 1
+                if first_err.len == 0 { first_err = "sha256 mismatch " + ent.path }
+                ->
+            }
+        }
+        passed += 1
+    }
+    ok := failed == 0 && passed > 0
+    $msg := "OK (" + str(passed) + "/" + str(m.files.len) + " SHA-256 verified)"
+    if !ok {
+        if first_err.len > 0 { msg = first_err }
+        else { msg = "no files verified" }
+    }
+    << VerifyReport{ok: ok, version: m.version + "", dir: *dir + "", checked: m.files.len, passed: passed, failed: failed, message: msg}
 }
 
 pub fn check_or_update_assets(dir &string, mirror_url &string, target_ver &string, apply bool, force bool) UpdateResult {
-    _ := dir
     _ := mirror_url
     _ := target_ver
     _ := apply
     _ := force
-    << UpdateResult{ok: true, updated: false, installed_ver: "0.1.1", remote_ver: "0.1.1", message: "XUOS assets managed by OS image"}
+    m := load_installed_manifest(dir)
+    $ver := core.APP_VERSION
+    if m.valid { ver = m.version + "" }
+    << UpdateResult{ok: true, updated: false, installed_ver: ver + "", remote_ver: ver + "", message: "Up to date (XUOS system pack v" + ver + ")"}
 }

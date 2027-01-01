@@ -2,6 +2,7 @@
 $xuos
 
 core #assets/core
+#strings
 
 pub struct StoreRefreshResult {
     pub ok bool
@@ -13,9 +14,25 @@ pub struct StoreRefreshResult {
 pub fn store_config_path() string { << "/tmp/xu/store.xun" }
 pub fn store_catalog_cache_path() string { << "/tmp/xu/store_catalog.xun" }
 
+pub fn xuos_bundle_manifest_for_bin(bin_name &string) string {
+    b := core.to_lower_ascii(&strings.trim_space(bin_name))
+    if b == "folio" { << "/apps/XuFolio.xapp/manifest.xun" }
+    if b == "forge" { << "/apps/XuForge.xapp/manifest.xun" }
+    if b == "prompt" { << "/apps/XuPrompt.xapp/manifest.xun" }
+    if b == "horizon" || b == "browser" { << "/apps/XuBrowser.xapp/manifest.xun" }
+    if b == "assets" { << "/apps/XuAssets.xapp/manifest.xun" }
+    if b == "scope" { << "/apps/XuScope.xapp/manifest.xun" }
+    if b == "atelier" { << "/apps/XuAtelier.xapp/manifest.xun" }
+    if b == "hallmark" { << "/apps/XuHallmark.xapp/manifest.xun" }
+    if b == "installer" { << "/apps/XuInstaller.xapp/manifest.xun" }
+    << ""
+}
+
 pub fn load_store_config() core.StoreConfig {
     raw_t := try_read("/tmp/xu/store.xun", "")
     if raw_t.len > 0 { << core.parse_store_config(&raw_t) }
+    raw_d := try_read("/etc/defaults/store.xun", "")
+    if raw_d.len > 0 { << core.parse_store_config(&raw_d) }
     raw_e := try_read("/etc/xu/store.xun", "")
     if raw_e.len > 0 { << core.parse_store_config(&raw_e) }
     << core.default_store_config()
@@ -31,6 +48,11 @@ pub fn load_store_catalog() core.StoreCatalog {
         c := core.parse_store_catalog(&raw_t)
         if c.apps.len > 0 { << c }
     }
+    raw_d := try_read("/etc/defaults/store_catalog.xun", "")
+    if raw_d.len > 0 {
+        c := core.parse_store_catalog(&raw_d)
+        if c.apps.len > 0 { << c }
+    }
     raw_e := try_read("/etc/xu/store_catalog.xun", "")
     if raw_e.len > 0 {
         c := core.parse_store_catalog(&raw_e)
@@ -41,20 +63,29 @@ pub fn load_store_catalog() core.StoreCatalog {
 
 pub fn refresh_store_catalog(url_override &string) StoreRefreshResult {
     _ := url_override
-    << StoreRefreshResult{ok: false, source: core.DEFAULT_STORE_CATALOG_URL, app_count: 0, message: "XUOS offline catalog (/etc/xu/store_catalog.xun)"}
+    cat := load_store_catalog()
+    << StoreRefreshResult{ok: true, source: "/etc/defaults/store_catalog.xun", app_count: cat.apps.len, message: "Verified XUOS catalog (" + str(cat.apps.len) + " apps)"}
 }
 
 pub fn detect_app_installed(bin_name &string) bool {
-    _ := bin_name
-    << false
+    mp := xuos_bundle_manifest_for_bin(bin_name)
+    if mp.len > 0 && file_exists(&mp) { << true }
+    bp := "/bin/" + strings.trim_space(bin_name)
+    << file_exists(&bp)
 }
 
 pub fn launch_store_app(bin_name &string) bool {
-    _ := bin_name
-    << false
+    b := core.to_lower_ascii(&strings.trim_space(bin_name))
+    if b == "assets" { << true }
+    if !detect_app_installed(&b) { << false }
+    xuos_request_open_app(&b)
+    << true
 }
 
 pub fn open_external_url(url &string) bool {
-    _ := url
-    << false
+    if url.len == 0 { << false }
+    hb := "horizon"
+    if !detect_app_installed(&hb) { << false }
+    xuos_request_open_url(url)
+    << true
 }

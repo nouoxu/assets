@@ -2,6 +2,7 @@
 $xuos
 
 core #assets/core
+#strings
 
 pub struct StoreInstallResult {
     pub ok bool
@@ -23,7 +24,7 @@ pub fn sync_bundled_assets_to_shared() bool {
     << true
 }
 
-pub fn store_apps_root() string { << "/bin" }
+pub fn store_apps_root() string { << "/apps" }
 pub fn store_bin_dir() string { << "/bin" }
 pub fn store_ledger_path() string { << "/tmp/xu/store_installed.xun" }
 
@@ -37,7 +38,24 @@ pub fn save_store_ledger(items &[]core.StoreInstalledEntry) bool {
 }
 
 pub fn store_installed_version(bin_name &string) string {
-    _ := bin_name
+    mp := xuos_bundle_manifest_for_bin(bin_name)
+    if mp.len == 0 { << "" }
+    raw := try_read(mp, "")
+    if raw.len == 0 { << "" }
+    lines := strings.split(&raw, "\n")
+    for i in 0:lines.len {
+        line := strings.trim_space(&lines[i])
+        if strings.has_prefix(&line, "version") {
+            eq := strings.index_of(&line, "=")
+            if eq > 0 {
+                $v := strings.trim_space(&line[eq + 1 : line.len])
+                if v.len >= 2 && (v[0] & 255) == 34 && (v[v.len - 1] & 255) == 34 {
+                    v = v[1 : v.len - 1]
+                }
+                << v
+            }
+        }
+    }
     << ""
 }
 
@@ -50,9 +68,9 @@ pub fn extract_app_archive(data &string, is_zip bool, stage_dir &string) bool {
 
 pub fn store_install_app(entry &core.StoreAppEntry, mirror_override &string) StoreInstallResult {
     _ := mirror_override
-    << StoreInstallResult{ok: false, app_id: entry.id + "", version: entry.version + "", install_dir: "", message: "XUOS apps are packaged with the OS image"}
+    << StoreInstallResult{ok: false, app_id: entry.id + "", version: entry.version + "", install_dir: "/apps", message: entry.name + " requires host build for XUOS"}
 }
 
 pub fn store_uninstall_app(query &string) StoreInstallResult {
-    << StoreInstallResult{ok: false, app_id: *query + "", version: "", install_dir: "", message: "XUOS apps cannot be uninstalled from offline ROM"}
+    << StoreInstallResult{ok: false, app_id: *query + "", version: "", install_dir: "/apps", message: "Signed XUOS .xapp bundles are managed by OS image"}
 }
