@@ -238,9 +238,9 @@ fn draw_header(c $&plat.Canvas, s &SettingsState, dark bool, acc int) {
 }
 
 fn draw_settings_subtabs(c $&plat.Canvas, s &SettingsState, dark bool, ox int) {
-    tabs_zh := ["外观", "字体", "窗口与语言", "资源包"]
-    tabs_en := ["Appearance", "Fonts", "Window", "Assets"]
-    ws := [76, 76, 98, 84]
+    tabs_zh := ["外观", "字体", "窗口与语言", "更新与资源"]
+    tabs_en := ["Appearance", "Fonts", "Window", "Updates"]
+    ws := [76, 76, 98, 96]
     $tx := ox
     for i in 0:4 {
         tw := ws[i]
@@ -336,9 +336,24 @@ fn draw_assets_update(c $&plat.Canvas, s &SettingsState, dark bool, acc int, ox 
     _ := c.draw_text(ox + 20, 158, s.assets_dir, 11, muted_col(dark))
     _ := c.draw_text(ox + 20, 184, str(s.manifest.file_count) + " files  ·  " + core.format_bytes(s.manifest.total_bytes), 12, muted_col(dark))
 
-    draw_btn(c, ox, 250, 156, 34, lbl(s, "校验完整性", "Verify SHA-256"), true, dark, acc)
-    draw_btn(c, ox + 170, 250, 156, 34, lbl(s, "检查更新", "Check Updates"), false, dark, acc)
-    draw_btn(c, ox + 340, 250, 136, 34, lbl(s, "恢复默认", "Reset"), false, dark, acc)
+    draw_btn(c, ox, 248, 156, 34, lbl(s, "校验完整性", "Verify SHA-256"), true, dark, acc)
+    draw_btn(c, ox + 170, 248, 156, 34, lbl(s, "检查更新", "Check Updates"), false, dark, acc)
+    draw_btn(c, ox + 340, 248, 136, 34, lbl(s, "恢复默认", "Reset"), false, dark, acc)
+
+    // Global Update Policy (applies to ALL Xu ecosystem apps via system.xun)
+    c.fill_round_rect(ox, 304, 640, 152, 12, card_col(dark))
+    c.stroke_round_rect(ox, 304, 640, 152, 12, border_col(dark))
+    _ := c.draw_text(ox + 20, 318, lbl(s, "全局更新策略（全生态生效）", "Global Update Policy (All Xu Apps)"), 13, fg_col(dark))
+    draw_btn(c, ox + 20, 348, 224, 30, lbl(s, "启动时自动检查更新", "Auto-check on startup"), s.cfg.auto_check_updates, dark, acc)
+    _ := c.draw_text(ox + 270, 355, lbl(s, "更新通道", "Channel"), 12, muted_col(dark))
+    draw_btn(c, ox + 344, 348, 86, 30, "stable", s.cfg.update_channel != "beta", dark, acc)
+    draw_btn(c, ox + 438, 348, 76, 30, "beta", s.cfg.update_channel == "beta", dark, acc)
+    mir_disp := core.sel_s(s.cfg.update_mirror.len > 0, s.cfg.update_mirror + "", "GitHub Official")
+    _ := c.draw_text(ox + 20, 405, lbl(s, "镜像源: ", "Mirror: ") + mir_disp, 12, fg_col(dark))
+    if s.cfg.update_mirror.len > 0 {
+        draw_btn(c, ox + 480, 398, 136, 30, lbl(s, "清除镜像", "Clear Mirror"), false, dark, acc)
+    }
+    _ := c.draw_text(ox + 20, 431, "CLI: assets config set update_mirror <https://...>", 11, muted_col(dark))
 }
 
 pub fn render_settings(c $&plat.Canvas, s &SettingsState) {
@@ -444,7 +459,7 @@ pub fn handle_click(s $&SettingsState, x int, y int) {
 
     ox := 170
     // Sub-tabs
-    ws := [76, 76, 98, 84]
+    ws := [76, 76, 98, 96]
     $tx := ox
     for i in 0:4 {
         if in_rect(x, y, tx, 64, ws[i], 28) {
@@ -516,18 +531,30 @@ pub fn handle_click(s $&SettingsState, x int, y int) {
             save_and_note(s, "Toggled pin")
         }
     } else if s.section == SECT_ASSETS {
-        if in_rect(x, y, ox, 250, 156, 34) {
+        if in_rect(x, y, ox, 248, 156, 34) {
             vr := plat.verify_assets_dir(&s.assets_dir)
             s.status_ok = vr.ok
             s.status_msg = "Verify: " + vr.message
-        } else if in_rect(x, y, ox + 170, 250, 156, 34) {
+        } else if in_rect(x, y, ox + 170, 248, 156, 34) {
             ur := plat.check_or_update_assets(&s.assets_dir, &"", &"", true, false)
             s.status_ok = ur.ok
             s.status_msg = ur.message
             if ur.updated { s.manifest = plat.load_installed_manifest(&s.assets_dir) }
-        } else if in_rect(x, y, ox + 340, 250, 136, 34) {
+        } else if in_rect(x, y, ox + 340, 248, 136, 34) {
             s.cfg = core.default_system_config()
             save_and_note(s, "Reset system.xun")
+        } else if in_rect(x, y, ox + 20, 348, 224, 30) {
+            s.cfg.auto_check_updates = !s.cfg.auto_check_updates
+            save_and_note(s, core.sel_s(s.cfg.auto_check_updates, "Auto-check updates: ON", "Auto-check updates: OFF"))
+        } else if in_rect(x, y, ox + 344, 348, 86, 30) {
+            s.cfg.update_channel = "stable"
+            save_and_note(s, "Saved update_channel: stable")
+        } else if in_rect(x, y, ox + 438, 348, 76, 30) {
+            s.cfg.update_channel = "beta"
+            save_and_note(s, "Saved update_channel: beta")
+        } else if s.cfg.update_mirror.len > 0 && in_rect(x, y, ox + 480, 398, 136, 30) {
+            s.cfg.update_mirror = ""
+            save_and_note(s, "Cleared global update_mirror")
         }
     }
 }

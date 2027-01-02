@@ -18,3 +18,6 @@ default_editor: forge
 default_terminal: prompt
 default_browser: horizon
 default_file_manager: folio
+update_mirror: ""
+auto_check_updates: !b false
+update_channel: stable

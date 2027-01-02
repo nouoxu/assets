@@ -37,6 +37,9 @@ pub struct SystemConfig {
     pub default_terminal string
     pub default_browser string
     pub default_file_manager string
+    pub update_mirror string
+    pub auto_check_updates bool
+    pub update_channel string
 }
 
 pub struct AssetFileEntry {
@@ -77,7 +80,10 @@ pub fn default_system_config() SystemConfig {
         default_editor: "forge",
         default_terminal: "prompt",
         default_browser: "horizon",
-        default_file_manager: "folio"
+        default_file_manager: "folio",
+        update_mirror: "",
+        auto_check_updates: false,
+        update_channel: "stable"
     }
 }
 
@@ -308,6 +314,20 @@ pub fn parse_system_xun(raw &string) SystemConfig {
         k_df := "default_file_manager"
         _ := config_set($&cfg, &k_df, &fmv)
     }
+    n_um := doc.get(root, "update_mirror")
+    if n_um >= 0 {
+        umv := doc.as_str(n_um)
+        k_um := "update_mirror"
+        _ := config_set($&cfg, &k_um, &umv)
+    }
+    n_ac := doc.get(root, "auto_check_updates")
+    if n_ac >= 0 { cfg.auto_check_updates = doc.as_bool(n_ac) }
+    n_uc := doc.get(root, "update_channel")
+    if n_uc >= 0 {
+        ucv := doc.as_str(n_uc)
+        k_uc := "update_channel"
+        _ := config_set($&cfg, &k_uc, &ucv)
+    }
     << cfg
 }
 
@@ -331,7 +351,10 @@ fn clone_system_config(base &SystemConfig) SystemConfig {
         default_editor: base.default_editor + "",
         default_terminal: base.default_terminal + "",
         default_browser: base.default_browser + "",
-        default_file_manager: base.default_file_manager + ""
+        default_file_manager: base.default_file_manager + "",
+        update_mirror: base.update_mirror + "",
+        auto_check_updates: base.auto_check_updates,
+        update_channel: base.update_channel + ""
     }
 }
 
@@ -381,6 +404,11 @@ pub fn serialize_system_xun(cfg &SystemConfig) string {
     out.push_str("default_terminal: " + cfg.default_terminal + "\n")
     out.push_str("default_browser: " + cfg.default_browser + "\n")
     out.push_str("default_file_manager: " + cfg.default_file_manager + "\n")
+    out.push_str("update_mirror: \"" + cfg.update_mirror + "\"\n")
+    $bac := "false"
+    if cfg.auto_check_updates { bac = "true" }
+    out.push_str("auto_check_updates: !b " + bac + "\n")
+    out.push_str("update_channel: " + cfg.update_channel + "\n")
     << out
 }
 
@@ -415,6 +443,9 @@ pub fn config_get(cfg &SystemConfig, key &string) string {
     if k == "default_terminal" { << cfg.default_terminal + "" }
     if k == "default_browser" { << cfg.default_browser + "" }
     if k == "default_file_manager" { << cfg.default_file_manager + "" }
+    if k == "update_mirror" { << cfg.update_mirror + "" }
+    if k == "auto_check_updates" { << str(cfg.auto_check_updates) }
+    if k == "update_channel" { << cfg.update_channel + "" }
     << ""
 }
 
@@ -515,6 +546,22 @@ pub fn config_set(cfg $&SystemConfig, key &string, val &string) bool {
     if k == "default_file_manager" {
         if v.len > 0 { cfg.default_file_manager = v }
         << true
+    }
+    if k == "update_mirror" {
+        cfg.update_mirror = v
+        << true
+    }
+    if k == "auto_check_updates" {
+        cfg.auto_check_updates = parse_bool_basic(&v, cfg.auto_check_updates)
+        << true
+    }
+    if k == "update_channel" {
+        low := to_lower_ascii(&v)
+        if low == "stable" || low == "beta" {
+            cfg.update_channel = low
+            << true
+        }
+        << false
     }
     << false
 }
