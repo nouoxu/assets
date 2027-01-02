@@ -42,7 +42,7 @@
     { "href": "/docs/overview/", "label": { "en": "Documentation", "zh": "阅读文档" } }
   ],
   "metrics": [
-    { "value": "8 Apps", "label": { "en": "Install & Update in One Place", "zh": "一站式安装与更新" } },
+    { "value": "5 Apps", "label": { "en": "Install & Update in One Place", "zh": "一站式安装与更新" } },
     { "value": "1× Fonts", "label": { "en": "Installed Once, Shared Everywhere", "zh": "一次安装全局复用" } },
     { "value": "0 Admin", "label": { "en": "No Admin Rights on Windows", "zh": "Windows 免管理员" } },
     { "value": "Verified", "label": { "en": "Checked Before Every Install", "zh": "下载自动校验安全" } }

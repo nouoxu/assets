@@ -16,7 +16,10 @@ fn cat_matches(filter &string, cat &string) bool {
 }
 
 fn app_display_name(s &SettingsState, e &core.StoreAppEntry) string {
-    if ui_is_zh(s) && e.name_zh.len > 0 { << e.name_zh + "" }
+    if ui_is_zh(s) && e.name_zh.len > 0 {
+        if e.name.len > 0 && e.name_zh != e.name { << e.name_zh + " · " + e.name }
+        << e.name_zh + ""
+    }
     << e.name + ""
 }
 
@@ -133,7 +136,7 @@ pub fn draw_store(c $&plat.Canvas, s &SettingsState, dark bool, acc int, ox int)
         _ := c.draw_text(cx + 24, cy + 25, short_badge(&a.name), 13, 0x0B0F17)
 
         nm := app_display_name(s, a)
-        _ := c.draw_text(cx + 64, cy + 16, nm, 14, fg_col(dark))
+        _ := c.draw_text(cx + 64, cy + 16, fit_text(c, &nm, 14, card_w - 64 - 96), 14, fg_col(dark))
         _ := c.draw_text(cx + 64, cy + 36, "v" + a.version, 11, muted_col(dark))
 
         sum := app_display_sum(s, a)

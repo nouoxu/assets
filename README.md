@@ -1,6 +1,6 @@
 # `assets` — Xu App Store & Unified System Settings
 
-`assets` (`org.xulang.assets`, `v0.1.1`) is the one-stop **Xu App Store**, shared font & theme pack, and unified settings hub for the Xu desktop & XUOS ecosystem (`folio`, `forge`, `prompt`, `horizon`, `xubox`, `nexus`, `xum`, and `xuos`).
+`assets` (`org.xulang.assets`, `v0.1.1`) is the one-stop **Xu App Store**, shared font & theme pack, and unified settings hub for the Xu desktop & XUOS ecosystem (`folio`, `forge`, `prompt`, `horizon`, `xubox`, and `xuos`).
 
 Install it once to discover, install, and update apps in one place — shared fonts and themes are downloaded once and reused across every app, keeping downloads small and giving all apps a consistent look.
 

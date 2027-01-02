@@ -1,6 +1,6 @@
 # `assets` — 锐派应用商店与统一系统设置
 
-`assets`（`org.xulang.assets`，`v0.1.1`）是面向 Xu 桌面与 XUOS 生态（`folio`、`forge`、`prompt`、`horizon`、`xubox`、`nexus`、`xum`、`xuos`）的一站式**锐派应用商店**、共享字体主题包与统一系统设置中心。
+`assets`（`org.xulang.assets`，`v0.1.1`）是面向 Xu 桌面与 XUOS 生态（`folio`、`forge`、`prompt`、`horizon`、`xubox`、`xuos`）的一站式**锐派应用商店**、共享字体主题包与统一系统设置中心。
 
 一次安装即可在一个地方浏览、安装和更新生态里的全部应用；字体与主题只需安装一次即可全局复用，省空间、省流量，也让所有应用外观保持统一。
 

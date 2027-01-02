@@ -82,7 +82,7 @@ fn main() int {
         << 1
     }
     cat := core.parse_store_catalog(&cat_raw)
-    assert_true($&t, cat.apps.len == 8, "catalog should have 8 apps")
+    assert_true($&t, cat.apps.len == 5, "catalog should have 5 desktop apps")
     assert_eq_s($&t, cat.sponsor_url + "", "https://ko-fi.com/ripetap", "catalog sponsor_url parsed")
     scfg_raw := os.read("defaults/store.xun") >>> (err) {
         eprintln("cannot read defaults/store.xun: " + err.msg())
@@ -91,12 +91,24 @@ fn main() int {
     scfg := core.parse_store_config(&scfg_raw)
     assert_eq_s($&t, scfg.sponsor_url + "", "https://ko-fi.com/ripetap", "store.xun sponsor_url parsed")
 
-    nex_i := core.find_store_app(&cat, &"nexus")
-    assert_true($&t, nex_i >= 0, "find nexus in catalog")
-    if nex_i >= 0 {
-        assert_eq_s($&t, cat.apps[nex_i].version + "", "0.3.0", "nexus version synced")
-        assert_eq_s($&t, core.render_archive_name(&cat.apps[nex_i], &"macos-arm64", &"tar.gz"), "nexus-v0.3.0-macos-arm64.tar.gz", "nexus archive pattern with v prefix")
+    // Dev libraries/CLI tools and Store self-entry are excluded from desktop catalog
+    assert_true($&t, core.find_store_app(&cat, &"nexus") < 0, "nexus excluded from catalog")
+    assert_true($&t, core.find_store_app(&cat, &"xum") < 0, "xum excluded from catalog")
+    assert_true($&t, core.find_store_app(&cat, &"assets") < 0, "assets self-entry excluded from catalog")
+
+    vpat_entry := core.StoreAppEntry{
+        id: "org.xulang.vpat", name: "VPat", name_zh: "测试",
+        category: "Utilities", version: "0.3.0", repo: "nouoxu/vpat",
+        bin: "vpat", archive_pattern: "{bin}-v{version}-{target}.{ext}",
+        sums_file: "SHA256SUMS.txt", extra_bins: "", homepage: "https://assets.xulang.org",
+        accent: "34D399", summary: "test", summary_zh: "测试"
     }
+    assert_eq_s($&t, core.render_archive_name(&vpat_entry, &"macos-arm64", &"tar.gz"), "vpat-v0.3.0-macos-arm64.tar.gz", "archive pattern with v prefix")
+
+    fol_i := core.find_store_app(&cat, &"folio")
+    assert_true($&t, fol_i >= 0, "find folio in catalog")
+    hor_i := core.find_store_app(&cat, &"horizon")
+    assert_true($&t, hor_i >= 0, "find horizon in catalog")
     frg_i := core.find_store_app(&cat, &"org.xulang.forge")
     assert_true($&t, frg_i >= 0, "find forge by id")
     if frg_i >= 0 {
@@ -110,9 +122,6 @@ fn main() int {
     xb_i := core.find_store_app(&cat, &"xubox")
     assert_true($&t, xb_i >= 0, "find xubox")
     if xb_i >= 0 { assert_eq_s($&t, cat.apps[xb_i].version + "", "0.3.7", "xubox version synced") }
-    xm_i := core.find_store_app(&cat, &"xum")
-    assert_true($&t, xm_i >= 0, "find xum")
-    if xm_i >= 0 { assert_eq_s($&t, cat.apps[xm_i].version + "", "0.4.0", "xum version synced") }
 
     // 2. Setup isolated temp sandbox
     base := os.mkdir_temp("", "assets-test-") >>> (err) {
