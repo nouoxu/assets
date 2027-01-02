@@ -3,7 +3,7 @@
 #encoding/xun
 #strings
 
-pub const APP_VERSION = "0.1.3"
+pub const APP_VERSION = "0.1.4"
 pub const APP_NAME = "Assets"
 pub const APP_LOGO_REL = "brand/logo.png"
 pub const ASSETS_ID = "org.xulang.assets"

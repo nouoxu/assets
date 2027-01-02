@@ -1,6 +1,6 @@
 # Xu App Store bundled fallback catalog (remote: https://assets.xulang.org/catalog.xun)
 schema_version: 1
-updated_at: "2027-01-01"
+updated_at: "2027-01-02"
 source: https://assets.xulang.org/catalog.xun
 sponsor_url: https://ko-fi.com/ripetap
 support_email: nouoxu@gmail.com
@@ -9,7 +9,7 @@ apps:
     name: Folio
     name_zh: 归藏
     category: Utilities
-    version: !ver 0.1.1
+    version: !ver 0.1.4
     repo: nouoxu/folio
     bin: folio
     archive_pattern: "{bin}-{version}-{target}.{ext}"
@@ -22,7 +22,7 @@ apps:
     name: Forge
     name_zh: 天工
     category: Development
-    version: !ver 0.3.10
+    version: !ver 0.3.17
     repo: nouoxu/forge
     bin: forge
     archive_pattern: "{bin}-{version}-{target}.{ext}"
@@ -35,21 +35,21 @@ apps:
     name: Prompt
     name_zh: 令台
     category: Development
-    version: !ver 0.3.11
+    version: !ver 0.3.20
     repo: nouoxu/prompt
     bin: prompt
     archive_pattern: "{bin}-{version}-{target}.{ext}"
     sums_file: SHA256SUMS.txt
     extra_bins: xush
     homepage: https://prompt.xulang.org
-    accent: FF385C
+    accent: DC1A45
     summary: Fast, clean command-line terminal workspace
     summary_zh: 流畅顺手的分屏命令行终端工具
   - id: org.xulang.horizon
     name: Horizon
     name_zh: 观澜
     category: Internet
-    version: !ver 0.21.5
+    version: !ver 0.26.1
     repo: nouoxu/horizon
     bin: horizon
     archive_pattern: "{bin}-{version}-{target}.{ext}"
