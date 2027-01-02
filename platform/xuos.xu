@@ -142,20 +142,36 @@ pub fn desktop_sleep_ms(ms int) {
 pub fn desktop_open(title string, w int, h int) DesktopWin {
     _ := title
     xuos_reset_handoff()
-    $fw := 1280
-    $fh := 800
-    va := xuos_ring_fb_map($&fw, $&fh)
-    if va == u64(0) { << desktop_win_empty() }
+    $sw := 1280
+    $sh := 800
+    _ := xuos_fb_query_size($&sw, $&sh)
+    work_w := core.max_i(1, sw - XUOS_DOCK_W)
+    work_h := core.max_i(1, sh - XUOS_MENUBAR_H)
+    wx := XUOS_DOCK_W + core.max_i(0, (work_w - w) / 2)
+    wy := XUOS_MENUBAR_H + core.max_i(0, (work_h - h) / 2)
+    $va := xuos_comp_try_connect_rect(wx, wy, w, h)
+    $fb_w := w
+    $fb_h := h
+    $ox := 0
+    $oy := 0
+    if va == u64(0) {
+        $fw := sw
+        $fh := sh
+        va = xuos_ring_fb_map($&fw, $&fh)
+        if va == u64(0) { << desktop_win_empty() }
+        fb_w = fw
+        fb_h = fh
+        ox = core.max_i(0, (fw - w) / 2)
+        oy = XUOS_MENUBAR_H + core.max_i(0, ((fh - XUOS_MENUBAR_H) - h) / 2)
+    }
     _ := xuos_fb_set_cursor(0)
-    ox := core.max_i(0, (fw - w) / 2)
-    oy := core.max_i(0, (fh - h) / 2)
     $ib := []u8{}
     ib.resize_zero(256)
     << DesktopWin{
         active: true,
         fb_va: va,
-        fb_w: fw,
-        fb_h: fh,
+        fb_w: fb_w,
+        fb_h: fb_h,
         win_w: w,
         win_h: h,
         ox: ox,
@@ -167,13 +183,63 @@ pub fn desktop_open(title string, w int, h int) DesktopWin {
     }
 }
 
-pub fn desktop_minimize(d &DesktopWin) { _ := d }
+pub fn desktop_minimize(d &DesktopWin) {
+    if d.active { _ := xuos_comp_minimize() }
+}
 
 pub fn desktop_toggle_maximize(d &DesktopWin) bool {
     << !d.maximized
 }
 
-pub fn desktop_begin_drag(d &DesktopWin) { _ := d }
+pub fn xuos_toggle_maximize(d $&DesktopWin, w int, h int) bool {
+    if !d.active { << false }
+    next_max := !d.maximized
+    d.maximized = next_max
+    if !xuos_comp_is_active() {
+        << d.maximized
+    }
+    $sw := 1280
+    $sh := 800
+    _ := xuos_fb_query_size($&sw, $&sh)
+    work_w := core.max_i(1, sw - XUOS_DOCK_W)
+    work_h := core.max_i(1, sh - XUOS_MENUBAR_H)
+    xuos_comp_disconnect()
+    if next_max {
+        va := xuos_comp_try_connect_rect(XUOS_DOCK_W, XUOS_MENUBAR_H, work_w, work_h)
+        if va != u64(0) {
+            d.fb_va = va
+            d.fb_w = work_w
+            d.fb_h = work_h
+            d.ox = core.max_i(0, (work_w - w) / 2)
+            d.oy = core.max_i(0, (work_h - h) / 2)
+            d.ibuf_len = 0
+            d.ibuf_off = 0
+            << true
+        }
+    }
+    wx := XUOS_DOCK_W + core.max_i(0, (work_w - w) / 2)
+    wy := XUOS_MENUBAR_H + core.max_i(0, (work_h - h) / 2)
+    va := xuos_comp_try_connect_rect(wx, wy, w, h)
+    if va != u64(0) {
+        d.fb_va = va
+        d.fb_w = w
+        d.fb_h = h
+        d.ox = 0
+        d.oy = 0
+        d.maximized = false
+        d.ibuf_len = 0
+        d.ibuf_off = 0
+        << false
+    }
+    d.fb_va = u64(0)
+    d.maximized = false
+    d.active = false
+    << false
+}
+
+pub fn desktop_begin_drag(d &DesktopWin) {
+    if d.active && !d.maximized { _ := xuos_comp_begin_drag() }
+}
 
 pub fn desktop_present(d &DesktopWin, c &Canvas) {
     if !d.active || d.fb_va == u64(0) || c.width <= 0 || c.height <= 0 { << }
@@ -289,7 +355,13 @@ pub fn desktop_poll(d $&DesktopWin) UiEvent {
     << UiEvent{kind: EV_NONE, x: 0, y: 0, key: 0}
 }
 
+pub fn xuos_set_pin_window(on bool) bool {
+    << xuos_comp_set_pin(on)
+}
+
 pub fn desktop_close(d $&DesktopWin) {
+    xuos_comp_disconnect()
+    d.fb_va = u64(0)
     d.active = false
 }
 

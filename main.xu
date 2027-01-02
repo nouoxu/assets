@@ -112,10 +112,15 @@ fn cmd_store(args &[]string, start int, json_out bool, url_ov &string, mirror_ov
         println(core.store_catalog_to_json(&cat))
         << 0
     }
-    println("Xu App Store Catalog (" + str(cat.apps.len) + " apps) — " + cat.source)
+    $visible_cnt := 0
+    for i in 0:cat.apps.len {
+        if !core.is_self_store_app(&cat.apps[i]) { visible_cnt += 1 }
+    }
+    println("Xu App Store Catalog (" + str(visible_cnt) + " apps) — " + cat.source)
     println("Support: " + cat.support_email)
     for i in 0:cat.apps.len {
         a := &cat.apps[i]
+        if core.is_self_store_app(a) { -> }
         inst_ver := plat.store_installed_version(&a.bin)
         $inst := "available"
         if inst_ver.len > 0 { inst = "installed v" + inst_ver }
@@ -465,6 +470,7 @@ fn run_xuos_mode() int {
         << 0
     }
 
+    $last_pin := st.window_pinned
     while win.active {
         ev := plat.desktop_poll($&win)
         if ev.kind == plat.EV_CLOSE { <- }
@@ -477,12 +483,22 @@ fn run_xuos_mode() int {
         } else if ev.kind == plat.EV_CLICK {
             app.handle_click($&st, ev.x, ev.y)
             if st.req_close || plat.xuos_has_pending_handoff() { <- }
-            if st.req_min { st.req_min = false }
+            if st.window_pinned != last_pin {
+                _ := plat.xuos_set_pin_window(st.window_pinned)
+                last_pin = st.window_pinned
+            }
+            if st.req_min {
+                plat.desktop_minimize(&win)
+                st.req_min = false
+            }
             if st.req_max {
-                st.window_maximized = plat.desktop_toggle_maximize(&win)
+                st.window_maximized = plat.xuos_toggle_maximize($&win, app.WIN_W, app.WIN_H)
                 st.req_max = false
             }
-            if st.req_drag { st.req_drag = false }
+            if st.req_drag {
+                plat.desktop_begin_drag(&win)
+                st.req_drag = false
+            }
             app.render_settings($&c, &st)
             plat.desktop_present(&win, &c)
         } else if ev.kind == plat.EV_KEY && ev.key == 27 {

@@ -13,7 +13,7 @@ density: comfortable
 corner_radius: 10
 window_controls_min: !b true
 window_controls_max: !b true
-window_controls_pin: !b false
+window_controls_pin: !b true
 default_editor: forge
 default_terminal: prompt
 default_browser: horizon

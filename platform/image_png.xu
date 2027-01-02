@@ -50,6 +50,16 @@ pub fn load_sponsor_qr_image() RgbaImage {
 
 pub fn load_app_logo_image() RgbaImage {
     if xu_target_os() == core.PLAT_XUOS {
+        raw_b := try_read("/apps/XuAssets.xapp/logo.png", "")
+        if raw_b.len >= 24 {
+            img_b := decode_png_rgba(&raw_b)
+            if img_b.width > 0 { << img_b }
+        }
+        raw_e := embedded_logo_png_bytes()
+        if raw_e.len >= 24 {
+            img_e := decode_png_rgba(&raw_e)
+            if img_e.width > 0 { << img_e }
+        }
         raw_x := try_read("/etc/xu/assets_logo.png", "")
         if raw_x.len >= 24 {
             img_x := decode_png_rgba(&raw_x)

@@ -120,6 +120,17 @@ pub fn desktop_toggle_maximize(d &DesktopWin) bool {
     << true
 }
 
+pub fn xuos_toggle_maximize(d $&DesktopWin, w int, h int) bool {
+    _ := w
+    _ := h
+    << desktop_toggle_maximize(d)
+}
+
+pub fn xuos_set_pin_window(on bool) bool {
+    _ := on
+    << false
+}
+
 pub fn desktop_begin_drag(d &DesktopWin) {
     if !d.active || d.wins.len == 0 { << }
     _ := d.wins[0].begin_drag() >>> (err) {
