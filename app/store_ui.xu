@@ -2,6 +2,7 @@
 
 core #assets/core
 plat #assets/platform
+#ui/widgets
 
 pub const SPONSOR_W = 380
 pub const SPONSOR_H = 440
@@ -210,7 +211,7 @@ pub fn draw_about_modal_overlay(c $&plat.Canvas, s &SettingsState, dark bool, ac
     // 44px Header with single top-left 22x22 close box
     c.fill_rect(mx + 1, my + ABOUT_HDR_H - 1, ABOUT_W - 2, 1, bdr)
     cl_hov := in_rect(s.hover_x, s.hover_y, mx + 11, my + 11, 22, 22)
-    draw_modal_close_box(c, dark, mx + 11, my + 11, cl_hov)
+    draw_modal_close_box(c, dark, mx + 11, my + 11, cl_hov, s.wc_touch.is_touch_mode())
     _ := c.draw_text(mx + 44, my + 14, lbl(s, "关于 Assets", "About Assets"), 14, fg)
 
     // Left column (x = mx + 20, w = 320)
@@ -416,8 +417,8 @@ pub fn handle_about_modal_click(s $&SettingsState, x int, y int) bool {
         s.sponsor_popup = false
         << true
     }
-    // Single top-left close box
-    if in_rect(x, y, mx + 11, my + 11, 22, 22) {
+    // Single top-left close box (expands hit slop to 44x44 in touch mode)
+    if widgets.modal_close_hit_ex(mx + 11, my + 11, x, y, s.wc_touch.is_touch_mode()) {
         s.about_modal = false
         s.sponsor_popup = false
         << true

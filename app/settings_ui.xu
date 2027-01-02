@@ -2,6 +2,7 @@
 
 core #assets/core
 plat #assets/platform
+#time
 #ui/widgets
 
 pub const SECT_APPEARANCE = 0
@@ -40,6 +41,7 @@ pub struct SettingsState {
     pub req_min bool
     pub req_max bool
     pub req_drag bool
+    pub wc_touch widgets.WindowControlTouchState
 }
 
 pub fn init_state() SettingsState {
@@ -51,6 +53,7 @@ pub fn init_state() SettingsState {
     cat := plat.load_store_catalog()
     qr := plat.load_sponsor_qr_image()
     logo := plat.load_app_logo_image()
+    im_mode := widgets.parse_window_input_mode(&cfg.input_mode)
     << SettingsState{
         cfg: cfg,
         store_cfg: scfg,
@@ -75,7 +78,8 @@ pub fn init_state() SettingsState {
         req_close: false,
         req_min: false,
         req_max: false,
-        req_drag: false
+        req_drag: false,
+        wc_touch: widgets.window_control_touch_state_new(im_mode)
     }
 }
 
@@ -117,7 +121,7 @@ fn draw_btn(c $&plat.Canvas, x int, y int, w int, h int, text string, active boo
 
 fn surface_col(dark bool) int { if dark { << 0x151821 } << 0xF1F5F9 }
 
-fn draw_modal_close_box(c $&plat.Canvas, dark bool, ox int, oy int, hov bool) {
+fn draw_modal_close_box(c $&plat.Canvas, dark bool, ox int, oy int, hov bool, touch_mode bool) {
     $buf := []u32{}
     buf.resize_zero(22 * 22)
     for ly in 0:22 {
@@ -133,7 +137,7 @@ fn draw_modal_close_box(c $&plat.Canvas, dark bool, ox int, oy int, hov bool) {
     }
     unsafe {
         p := ($&buf[0]) as *raw u32
-        widgets.paint_modal_close_argb_ptr(p, 22, 22, 22, 1, 0, 0, dark, hov)
+        widgets.paint_modal_close_touch_argb_ptr(p, 22, 22, 22, 1, 0, 0, dark, hov, touch_mode)
     }
     for ly in 0:22 {
         for lx in 0:22 {
@@ -143,6 +147,57 @@ fn draw_modal_close_box(c $&plat.Canvas, dark bool, ox int, oy int, hov bool) {
                 c.rgba[di] = u8((px >> u32(16)) & u32(255))
                 c.rgba[di + 1] = u8((px >> u32(8)) & u32(255))
                 c.rgba[di + 2] = u8(px & u32(255))
+                c.rgba[di + 3] = u8(255)
+            }
+        }
+    }
+}
+
+fn draw_window_controls_popover_overlay(c $&plat.Canvas, s &SettingsState, dark bool) {
+    $px := 0
+    $py := 0
+    $pw := 0
+    $ph := 0
+    s.wc_touch.popover_bounds($&px, $&py, $&pw, $&ph)
+    bx := core.max_i(0, px - 4)
+    by := core.max_i(0, py - 4)
+    bw := core.min_i(c.width - bx, pw + 8)
+    bh := core.min_i(c.height - by, ph + 8)
+    if bw <= 0 || bh <= 0 { << }
+    $buf := []u32{}
+    buf.resize_zero(bw * bh)
+    for ly in 0:bh {
+        for lx in 0:bw {
+            si := ((by + ly) * c.width + (bx + lx)) * 4
+            if si + 3 < c.rgba.len {
+                r := u32(c.rgba[si])
+                g := u32(c.rgba[si + 1])
+                b := u32(c.rgba[si + 2])
+                buf[ly * bw + lx] = u32(0xFF000000) | (r << u32(16)) | (g << u32(8)) | b
+            }
+        }
+    }
+    wpol := widgets.WindowControlPolicy{
+        show_min: s.cfg.window_controls_min,
+        show_max: s.cfg.window_controls_max,
+        show_pin: s.cfg.window_controls_pin
+    }
+    unsafe {
+        p := ($&buf[0]) as *raw u32
+        widgets.paint_window_controls_popover_argb_ptr(
+            p, bw, bh, bw, 1, px - bx, py - by, dark,
+            s.hover_x - bx, s.hover_y - by, &wpol,
+            s.window_pinned, s.window_maximized, s.wc_touch.active_btn
+        )
+    }
+    for ly in 0:bh {
+        for lx in 0:bw {
+            pxv := buf[ly * bw + lx]
+            di := ((by + ly) * c.width + (bx + lx)) * 4
+            if di + 3 < c.rgba.len {
+                c.rgba[di] = u8((pxv >> u32(16)) & u32(255))
+                c.rgba[di + 1] = u8((pxv >> u32(8)) & u32(255))
+                c.rgba[di + 2] = u8(pxv & u32(255))
                 c.rgba[di + 3] = u8(255)
             }
         }
@@ -325,6 +380,14 @@ fn draw_window_locale(c $&plat.Canvas, s &SettingsState, dark bool, acc int, ox 
     draw_btn(c, ox + 20, 256, 130, 30, lbl(s, "最小化", "Minimize"), s.cfg.window_controls_min, dark, acc)
     draw_btn(c, ox + 162, 256, 130, 30, lbl(s, "最大化", "Maximize"), s.cfg.window_controls_max, dark, acc)
     draw_btn(c, ox + 304, 256, 130, 30, lbl(s, "置顶", "Pin on Top"), s.cfg.window_controls_pin, dark, acc)
+
+    c.fill_round_rect(ox, 320, 640, 92, 12, card_col(dark))
+    c.stroke_round_rect(ox, 320, 640, 92, 12, border_col(dark))
+    _ := c.draw_text(ox + 20, 334, lbl(s, "输入模式（左上角控制与模态关闭）", "Input Mode (Window Controls & Modal Close)"), 13, fg_col(dark))
+    im_eff := core.sel_s(s.cfg.input_mode.len > 0, s.cfg.input_mode + "", "auto")
+    draw_btn(c, ox + 20, 364, 130, 30, lbl(s, "自动 (Auto)", "Auto"), im_eff == "auto", dark, acc)
+    draw_btn(c, ox + 162, 364, 130, 30, lbl(s, "鼠标 (Mouse)", "Mouse"), im_eff == "mouse", dark, acc)
+    draw_btn(c, ox + 304, 364, 130, 30, lbl(s, "触摸 (Touch)", "Touch"), im_eff == "touch", dark, acc)
 }
 
 fn draw_assets_update(c $&plat.Canvas, s &SettingsState, dark bool, acc int, ox int) {
@@ -383,6 +446,10 @@ pub fn render_settings(c $&plat.Canvas, s &SettingsState) {
         _ := c.draw_text(tx + 16, ty + 8, s.status_msg, 12, core.sel_i(s.status_ok, fg_col(dark), 0xF87171))
     }
 
+    if s.wc_touch.is_popover_open() {
+        draw_window_controls_popover_overlay(c, s, dark)
+    }
+
     if s.about_modal || s.sponsor_popup {
         draw_about_modal_overlay(c, s, dark, acc)
     }
@@ -397,6 +464,12 @@ fn save_and_note(s $&SettingsState, note string) {
 pub fn handle_move(s $&SettingsState, x int, y int) {
     s.hover_x = x
     s.hover_y = y
+    wpol := widgets.WindowControlPolicy{
+        show_min: s.cfg.window_controls_min,
+        show_max: s.cfg.window_controls_max,
+        show_pin: s.cfg.window_controls_pin
+    }
+    _ := s.wc_touch.on_move(&wpol, 7, 7, x, y, i64(time.now() / 1000000), false)
 }
 
 pub fn handle_click(s $&SettingsState, x int, y int) {
@@ -408,30 +481,24 @@ pub fn handle_click(s $&SettingsState, x int, y int) {
         <<
     }
 
+    wpol := widgets.WindowControlPolicy{
+        show_min: s.cfg.window_controls_min,
+        show_max: s.cfg.window_controls_max,
+        show_pin: s.cfg.window_controls_pin
+    }
+    $wc_btn := widgets.WIN_BTN_NONE
+    if s.wc_touch.on_down(&wpol, 7, 7, x, y, i64(time.now() / 1000000), false, $&wc_btn) {
+        // assets/main.xu currently dispatches click-only without handle_up
+        s.wc_touch.dragging = false
+        if wc_btn == 0 { s.req_close = true }
+        else if wc_btn == 1 { s.req_min = true }
+        else if wc_btn == 2 { s.req_max = true }
+        else if wc_btn == 3 { s.window_pinned = !s.window_pinned }
+        <<
+    }
+
     // Header bar
     if y < HEADER_H {
-        wpol := widgets.WindowControlPolicy{
-            show_min: s.cfg.window_controls_min,
-            show_max: s.cfg.window_controls_max,
-            show_pin: s.cfg.window_controls_pin
-        }
-        wc := widgets.window_control_hit_button(&wpol, 7, 7, x, y)
-        if wc == 0 {
-            s.req_close = true
-            <<
-        }
-        if wc == 1 {
-            s.req_min = true
-            <<
-        }
-        if wc == 2 {
-            s.req_max = true
-            <<
-        }
-        if wc == 3 {
-            s.window_pinned = !s.window_pinned
-            <<
-        }
 
         if in_rect(x, y, 108, 9, 82, 28) {
             s.section = SECT_STORE
@@ -529,6 +596,18 @@ pub fn handle_click(s $&SettingsState, x int, y int) {
         } else if in_rect(x, y, ox + 304, 256, 130, 30) {
             s.cfg.window_controls_pin = !s.cfg.window_controls_pin
             save_and_note(s, "Toggled pin")
+        } else if in_rect(x, y, ox + 20, 364, 130, 30) {
+            s.cfg.input_mode = "auto"
+            s.wc_touch.set_input_mode(widgets.WIN_INPUT_AUTO)
+            save_and_note(s, "Saved input_mode: auto")
+        } else if in_rect(x, y, ox + 162, 364, 130, 30) {
+            s.cfg.input_mode = "mouse"
+            s.wc_touch.set_input_mode(widgets.WIN_INPUT_MOUSE)
+            save_and_note(s, "Saved input_mode: mouse")
+        } else if in_rect(x, y, ox + 304, 364, 130, 30) {
+            s.cfg.input_mode = "touch"
+            s.wc_touch.set_input_mode(widgets.WIN_INPUT_TOUCH)
+            save_and_note(s, "Saved input_mode: touch")
         }
     } else if s.section == SECT_ASSETS {
         if in_rect(x, y, ox, 248, 156, 34) {

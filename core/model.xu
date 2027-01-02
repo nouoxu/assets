@@ -40,6 +40,7 @@ pub struct SystemConfig {
     pub update_mirror string
     pub auto_check_updates bool
     pub update_channel string
+    pub input_mode string
 }
 
 pub struct AssetFileEntry {
@@ -83,7 +84,8 @@ pub fn default_system_config() SystemConfig {
         default_file_manager: "folio",
         update_mirror: "",
         auto_check_updates: false,
-        update_channel: "stable"
+        update_channel: "stable",
+        input_mode: "auto"
     }
 }
 
@@ -328,6 +330,12 @@ pub fn parse_system_xun(raw &string) SystemConfig {
         k_uc := "update_channel"
         _ := config_set($&cfg, &k_uc, &ucv)
     }
+    n_im := doc.get(root, "input_mode")
+    if n_im >= 0 {
+        imv := doc.as_str(n_im)
+        k_im := "input_mode"
+        _ := config_set($&cfg, &k_im, &imv)
+    }
     << cfg
 }
 
@@ -354,7 +362,8 @@ fn clone_system_config(base &SystemConfig) SystemConfig {
         default_file_manager: base.default_file_manager + "",
         update_mirror: base.update_mirror + "",
         auto_check_updates: base.auto_check_updates,
-        update_channel: base.update_channel + ""
+        update_channel: base.update_channel + "",
+        input_mode: base.input_mode + ""
     }
 }
 
@@ -409,6 +418,7 @@ pub fn serialize_system_xun(cfg &SystemConfig) string {
     if cfg.auto_check_updates { bac = "true" }
     out.push_str("auto_check_updates: !b " + bac + "\n")
     out.push_str("update_channel: " + cfg.update_channel + "\n")
+    out.push_str("input_mode: " + cfg.input_mode + "\n")
     << out
 }
 
@@ -446,6 +456,7 @@ pub fn config_get(cfg &SystemConfig, key &string) string {
     if k == "update_mirror" { << cfg.update_mirror + "" }
     if k == "auto_check_updates" { << str(cfg.auto_check_updates) }
     if k == "update_channel" { << cfg.update_channel + "" }
+    if k == "input_mode" { << cfg.input_mode + "" }
     << ""
 }
 
@@ -559,6 +570,14 @@ pub fn config_set(cfg $&SystemConfig, key &string, val &string) bool {
         low := to_lower_ascii(&v)
         if low == "stable" || low == "beta" {
             cfg.update_channel = low
+            << true
+        }
+        << false
+    }
+    if k == "input_mode" {
+        low := to_lower_ascii(&v)
+        if low == "auto" || low == "mouse" || low == "touch" {
+            cfg.input_mode = low
             << true
         }
         << false
