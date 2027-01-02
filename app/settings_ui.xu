@@ -89,15 +89,23 @@ fn lbl(s &SettingsState, zh string, en string) string {
     if ui_is_zh(s) { << zh }
     << en
 }
-fn accent_rgb(s &SettingsState) int { << core.parse_hex_rgb(&s.cfg.accent, 0x38BDF8) }
+fn accent_rgb(s &SettingsState) int { << core.parse_hex_rgb(&s.cfg.accent, 0xDC1A45) }
 
-fn bg_col(dark bool) int { if dark { << 0x0F1117 } << 0xF5F6FA }
-fn hdr_col(dark bool) int { if dark { << 0x151821 } << 0xFFFFFF }
-fn card_col(dark bool) int { if dark { << 0x1A1E28 } << 0xFFFFFF }
-fn border_col(dark bool) int { if dark { << 0x262C3B } << 0xDFE5EF }
-fn fg_col(dark bool) int { if dark { << 0xF1F5F9 } << 0x0F172A }
-fn muted_col(dark bool) int { if dark { << 0x8B98AC } << 0x64748B }
-fn chip_col(dark bool) int { if dark { << 0x252B3B } << 0xE6ECF5 }
+fn on_color(bg_rgb int) int {
+    r := (bg_rgb >> 16) & 255
+    g := (bg_rgb >> 8) & 255
+    b := bg_rgb & 255
+    if (r * 299 + g * 587 + b * 114) / 1000 >= 155 { << 0x09090B }
+    << 0xFFFFFF
+}
+
+fn bg_col(dark bool) int { if dark { << 0x09090B } << 0xFAFAFA }
+fn hdr_col(dark bool) int { if dark { << 0x111114 } << 0xFFFFFF }
+fn card_col(dark bool) int { if dark { << 0x111114 } << 0xFFFFFF }
+fn border_col(dark bool) int { if dark { << 0x27272A } << 0xE4E4E7 }
+fn fg_col(dark bool) int { if dark { << 0xF4F4F5 } << 0x09090B }
+fn muted_col(dark bool) int { if dark { << 0xA1A1AA } << 0x52525B }
+fn chip_col(dark bool) int { if dark { << 0x18181B } << 0xE4E4E7 }
 
 fn in_rect(x int, y int, rx int, ry int, rw int, rh int) bool {
     << x >= rx && x < rx + rw && y >= ry && y < ry + rh
@@ -108,18 +116,18 @@ fn draw_btn(c $&plat.Canvas, x int, y int, w int, h int, text string, active boo
     $use_fg := fg_col(dark)
     if active {
         use_bg = acc
-        use_fg = 0x0B0F17
+        use_fg = on_color(acc)
     }
-    c.fill_round_rect(x, y, w, h, 7, use_bg)
+    c.fill_round_rect(x, y, w, h, 8, use_bg)
     if !active {
-        c.stroke_round_rect(x, y, w, h, 7, border_col(dark))
+        c.stroke_round_rect(x, y, w, h, 8, border_col(dark))
     }
     tw := c.measure_text(&text, 12)
     tx := x + core.max_i(8, (w - tw) / 2)
     _ := c.draw_text(tx, y + (h - 14) / 2 - 1, text, 12, use_fg)
 }
 
-fn surface_col(dark bool) int { if dark { << 0x151821 } << 0xF1F5F9 }
+fn surface_col(dark bool) int { if dark { << 0x18181B } << 0xF4F4F5 }
 
 fn draw_modal_close_box(c $&plat.Canvas, dark bool, ox int, oy int, hov bool, touch_mode bool) {
     $buf := []u32{}
@@ -319,11 +327,11 @@ fn draw_appearance(c $&plat.Canvas, s &SettingsState, dark bool, acc int, ox int
     c.fill_round_rect(ox, 212, 640, 90, 12, card_col(dark))
     c.stroke_round_rect(ox, 212, 640, 90, 12, border_col(dark))
     _ := c.draw_text(ox + 20, 226, lbl(s, "强调色", "Accent Color"), 13, fg_col(dark))
-    swatches := ["38BDF8", "FB923C", "FF385C", "34D399", "A78BFA", "F472B6"]
+    swatches := ["DC1A45", "38BDF8", "FB923C", "34D399", "A78BFA", "F472B6"]
     for i in 0:swatches.len {
         sx := ox + 36 + i * 54
         sy := 270
-        rgb := core.parse_hex_rgb(&swatches[i], 0x38BDF8)
+        rgb := core.parse_hex_rgb(&swatches[i], 0xDC1A45)
         if core.strip_accent_hash(&s.cfg.accent) == swatches[i] {
             c.fill_circle(sx, sy, 17, fg_col(dark))
             c.fill_circle(sx, sy, 14, card_col(dark))
@@ -550,7 +558,7 @@ pub fn handle_click(s $&SettingsState, x int, y int) {
             s.cfg.appearance = "auto"
             save_and_note(s, "Saved appearance: auto")
         }
-        swatches := ["38BDF8", "FB923C", "FF385C", "34D399", "A78BFA", "F472B6"]
+        swatches := ["DC1A45", "38BDF8", "FB923C", "34D399", "A78BFA", "F472B6"]
         for i in 0:swatches.len {
             sx := ox + 36 + i * 54
             if in_rect(x, y, sx - 17, 253, 34, 34) {

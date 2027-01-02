@@ -19,7 +19,7 @@ files:
     sha256: "28ec43c91e6919b4f155ab30afd31ac928024903eef50131105d459ff35e7dda"
     size: 2327
   - path: "defaults/system.xun"
-    sha256: "8f0e10fc2c8758eadd8f70746872ccacd890d56c7ff64ba5734408b729be50c3"
+    sha256: "dbb07aaeed4f9e01f6e49173e83248f866800eb7d67a2704e512dc70cd26182e"
     size: 552
   - path: "defaults/window_controls.conf"
     sha256: "d0a08c96965b76fbaec2c10e88ef6d7d407e548b39aabe3774b9dcd704f1cfd4"

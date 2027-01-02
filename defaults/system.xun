@@ -2,7 +2,7 @@
 schema_version: 1
 theme: dark
 appearance: auto
-accent: 38BDF8
+accent: DC1A45
 locale: zh-CN
 font_family: default
 ui_font: font.ttf

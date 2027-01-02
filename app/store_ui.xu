@@ -8,7 +8,7 @@ pub const SPONSOR_W = 380
 pub const SPONSOR_H = 440
 pub const ABOUT_W = 580
 pub const ABOUT_H = 364
-const ABOUT_HDR_H = 44
+const ABOUT_HDR_H = 46
 
 fn cat_matches(filter &string, cat &string) bool {
     if filter.len == 0 || *filter == "All" { << true }
@@ -133,7 +133,7 @@ pub fn draw_store(c $&plat.Canvas, s &SettingsState, dark bool, acc int, ox int)
 
         ac := core.parse_hex_rgb(&a.accent, acc)
         c.fill_round_rect(cx + 16, cy + 16, 36, 36, 10, ac)
-        _ := c.draw_text(cx + 24, cy + 25, short_badge(&a.name), 13, 0x0B0F17)
+        _ := c.draw_text(cx + 24, cy + 25, short_badge(&a.name), 13, on_color(ac))
 
         nm := app_display_name(s, a)
         _ := c.draw_text(cx + 64, cy + 16, fit_text(c, &nm, 14, card_w - 64 - 96), 14, fg_col(dark))
@@ -208,14 +208,14 @@ pub fn draw_about_modal_overlay(c $&plat.Canvas, s &SettingsState, dark bool, ac
     chip := chip_col(dark)
 
     // Soft outer shadow + neutral shell (no loud orange border/header)
-    c.fill_round_rect(mx + 2, my + 6, ABOUT_W, ABOUT_H, 14, core.sel_i(dark, 0x05070B, 0xCBD5E1))
+    c.fill_round_rect(mx + 2, my + 6, ABOUT_W, ABOUT_H, 14, core.sel_i(dark, 0x050507, 0xE4E4E7))
     fill_bordered_rr(c, mx, my, ABOUT_W, ABOUT_H, 14, elev, bdr)
 
-    // 44px Header with single top-left 22x22 close box
+    // 46px Header with single top-left 22x22 close box
     c.fill_rect(mx + 1, my + ABOUT_HDR_H - 1, ABOUT_W - 2, 1, bdr)
-    cl_hov := in_rect(s.hover_x, s.hover_y, mx + 11, my + 11, 22, 22)
-    draw_modal_close_box(c, dark, mx + 11, my + 11, cl_hov, s.wc_touch.is_touch_mode())
-    _ := c.draw_text(mx + 44, my + 14, lbl(s, "关于 Assets", "About Assets"), 14, fg)
+    cl_hov := in_rect(s.hover_x, s.hover_y, mx + 12, my + 12, 22, 22)
+    draw_modal_close_box(c, dark, mx + 12, my + 12, cl_hov, s.wc_touch.is_touch_mode())
+    _ := c.draw_text(mx + 44, my + 15, lbl(s, "关于 Assets", "About Assets"), 14, fg)
 
     // Left column (x = mx + 20, w = 320)
     lx := mx + 20
@@ -226,7 +226,7 @@ pub fn draw_about_modal_overlay(c $&plat.Canvas, s &SettingsState, dark bool, ac
         c.blit_rgba_scaled(&s.app_logo, lx, my + 66, 48, 48)
     } else {
         c.fill_round_rect(lx, my + 66, 48, 48, 12, acc)
-        _ := c.draw_text(lx + 16, my + 78, "A", 20, 0x0B0F17)
+        _ := c.draw_text(lx + 16, my + 78, "A", 20, on_color(acc))
     }
     nm := "Assets"
     nw := c.measure_text(&nm, 16)
@@ -247,23 +247,23 @@ pub fn draw_about_modal_overlay(c $&plat.Canvas, s &SettingsState, dark bool, ac
     $show_dot := false
     if s.upd_state == 1 {
         st_txt = lbl(s, "已是最新", "Up to date")
-        st_col = 0x22C55E
+        st_col = core.sel_i(dark, 0x34D399, 0x047857)
         show_dot = true
     } else if s.upd_state == 2 {
         st_txt = lbl(s, "已更新", "Updated")
-        st_col = 0x22C55E
+        st_col = core.sel_i(dark, 0x34D399, 0x047857)
         show_dot = true
     } else if s.upd_state == 3 {
         st_txt = lbl(s, "检查失败", "Check failed")
-        st_col = 0xEF4444
+        st_col = core.sel_i(dark, 0xFB7185, 0xBE123C)
         show_dot = true
     } else if s.upd_state == 4 {
         st_txt = lbl(s, "校验通过", "Verified")
-        st_col = 0x22C55E
+        st_col = core.sel_i(dark, 0x34D399, 0x047857)
         show_dot = true
     } else if s.upd_state == 5 {
         st_txt = lbl(s, "校验异常", "Verify failed")
-        st_col = 0xEF4444
+        st_col = core.sel_i(dark, 0xFB7185, 0xBE123C)
         show_dot = true
     }
     sw := c.measure_text(&st_txt, 11)
@@ -280,7 +280,7 @@ pub fn draw_about_modal_overlay(c $&plat.Canvas, s &SettingsState, dark bool, ac
     chk_lbl := core.sel_s(s.upd_state == 3, lbl(s, "重试", "Retry"), lbl(s, "检查更新", "Check Updates"))
     chk_hov := in_rect(s.hover_x, s.hover_y, lx + 14, uy + 68, 116, 30)
     chk_bg := core.sel_i(chk_hov, acc, acc)
-    draw_about_btn(c, lx + 14, uy + 68, 116, 30, 7, chk_lbl, 12, chk_bg, acc, 0x0B0F17, false)
+    draw_about_btn(c, lx + 14, uy + 68, 116, 30, 8, chk_lbl, 12, chk_bg, acc, on_color(chk_bg), false)
 
     ver_hov := in_rect(s.hover_x, s.hover_y, lx + 138, uy + 68, 102, 30)
     draw_about_btn(c, lx + 138, uy + 68, 102, 30, 7, lbl(s, "校验资源", "Verify Assets"), 12, core.sel_i(ver_hov, elev, chip), bdr, fg, true)
@@ -421,7 +421,7 @@ pub fn handle_about_modal_click(s $&SettingsState, x int, y int) bool {
         << true
     }
     // Single top-left close box (expands hit slop to 44x44 in touch mode)
-    if widgets.modal_close_hit_ex(mx + 11, my + 11, x, y, s.wc_touch.is_touch_mode()) {
+    if widgets.modal_close_hit_ex(mx + 12, my + 12, x, y, s.wc_touch.is_touch_mode()) {
         s.about_modal = false
         s.sponsor_popup = false
         << true
