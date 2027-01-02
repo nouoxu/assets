@@ -7,22 +7,22 @@
   "status": "active",
   "accent_dark": "#38BDF8",
   "short_title": {
-    "en": "Xu App Store, Shared Fonts & Unified System Config",
-    "zh": "锐派应用商店、共享字体资源包与统一系统配置"
+    "en": "Install Xu Apps & Manage Shared Fonts and Settings",
+    "zh": "一站式安装应用，统一管理字体与系统设置"
   },
   "eyebrow": {
-    "en": "v{{version}} · Xu SDK v{{xu_sdk}} · Bundled Shared Assets · MIT",
-    "zh": "v{{version}} · Xu SDK v{{xu_sdk}} · 内置共享资源 · MIT 协议"
+    "en": "v{{version}} · One-Stop App Store · Unified Settings · MIT",
+    "zh": "v{{version}} · 一站式应用商店 · 统一设置 · MIT 协议"
   },
   "headline_html": {
     "en": "Xu <span class=\"accent\">Store</span> &amp; Assets",
     "zh": "锐派 <span class=\"accent\">商店</span> 与共享资源"
   },
   "tagline": {
-    "en": "Install the Xu App Store once with bundled shared fonts, skins, lookup tables, unified system settings, and the remote app catalog at assets.xulang.org/catalog.xun.",
-    "zh": "一次安装锐派应用商店，内置全部共享字体、皮肤、码表与统一系统配置，并由 assets.xulang.org/catalog.xun 实时驱动应用目录与无管理员权限安装。"
+    "en": "Discover, install, and update every Xu app in one place — shared fonts install once so apps stay small, and one settings panel keeps everything consistent.",
+    "zh": "在一个地方浏览、安装和更新全部应用；字体只需安装一次即可全局复用，改一次外观设置就能同步所有应用。"
   },
-  "og_badges": ["App Store", "Shared Fonts", "Zero Admin Win", "MIT License"],
+  "og_badges": ["One-Stop Store", "Shared Fonts", "No Admin Needed", "Unified Settings"],
   "mark_path": "/assets/assets_mark.svg",
   "favicon_path": "/assets/assets_mark.svg",
   "extra_root_files": [
@@ -42,30 +42,30 @@
     { "href": "/docs/overview/", "label": { "en": "Documentation", "zh": "阅读文档" } }
   ],
   "metrics": [
-    { "value": "8 Apps", "label": { "en": "Live Store Catalog", "zh": "生态应用目录" } },
-    { "value": "4 Fonts", "label": { "en": "Bundled Once & Reused", "zh": "一次安装全局复用" } },
-    { "value": "0 Admin", "label": { "en": "Per-User Windows Install", "zh": "Windows 免管理员" } },
-    { "value": "SHA-256", "label": { "en": "Verified App Installs", "zh": "全量校验安装" } }
+    { "value": "8 Apps", "label": { "en": "Install & Update in One Place", "zh": "一站式安装与更新" } },
+    { "value": "1× Fonts", "label": { "en": "Installed Once, Shared Everywhere", "zh": "一次安装全局复用" } },
+    { "value": "0 Admin", "label": { "en": "No Admin Rights on Windows", "zh": "Windows 免管理员" } },
+    { "value": "Verified", "label": { "en": "Checked Before Every Install", "zh": "下载自动校验安全" } }
   ],
   "cards": [
     {
-      "kicker": { "en": "Bundled Resources", "zh": "商店内置资源" },
-      "title": { "en": "One Installer, Zero Duplicate Fonts", "zh": "一次安装，省去重复下载" },
+      "kicker": { "en": "Lighter Apps", "zh": "省空间更统一" },
+      "title": { "en": "Install Once, Reuse Everywhere", "zh": "一次安装，省去重复下载" },
       "body_html": {
-        "en": "Every Store installer bundles <code>fonts/</code>, <code>skins/</code>, <code>tables/</code>, <code>defaults/</code>, and <code>brand/</code> so Folio, Forge, Prompt, and Horizon share one pack.",
-        "zh": "每个商店安装程序都内置 <code>fonts/</code>、<code>skins/</code>、<code>tables/</code>、<code>defaults/</code> 与 <code>brand/</code>，供归藏、天工、令台、观澜等应用直接复用。"
+        "en": "Shared fonts, themes, and language tables install once so Folio, Forge, Prompt, and Horizon stay smaller and match visually.",
+        "zh": "共享字体、主题与编码资源只需安装一份，归藏、天工、令台、观澜等应用开箱即用、外观一致、体积更小。"
       },
-      "tags": ["manifest.xun", "Fonts", "Skins"],
+      "tags": ["Shared Fonts", "Themes", "Lightweight"],
       "href": "/install/"
     },
     {
-      "kicker": { "en": "Remote Catalog", "zh": "在线列表源" },
-      "title": { "en": "assets.xulang.org/catalog.xun", "zh": "实时刷新与校验安装" },
+      "kicker": { "en": "App Management", "zh": "省心装应用" },
+      "title": { "en": "Browse, Install & Keep Up to Date", "zh": "一键安装、更新与卸载" },
       "body_html": {
-        "en": "Fetch updates from <a href=\"/catalog.xun\">/catalog.xun</a>, verify SHA-256 checksums, and install, upgrade, or uninstall apps in pure Xu with zero external dependencies.",
-        "zh": "通过 <a href=\"/catalog.xun\">/catalog.xun</a> 实时同步应用列表，使用纯 Xu 原生解压并强制校验 SHA-256，支持一键安装、更新与卸载。"
+        "en": "Refresh the <a href=\"/catalog.xun\">live app catalog</a>, verify every download automatically, and install, upgrade, or remove apps cleanly without losing settings.",
+        "zh": "从 <a href=\"/catalog.xun\">在线应用列表</a> 随时获取最新版本，自动校验下载完整性，一键安装、升级或卸载且不覆盖个人设置。"
       },
-      "tags": ["catalog.xun", "Pure Xu", "SHA-256"],
+      "tags": ["One-Click Install", "Auto Verify", "Safe Upgrade"],
       "href": "/docs/overview/"
     },
     {
@@ -92,8 +92,8 @@
     ]
   },
   "docs": [
-    { "slug": "overview", "source": "README.md", "source_zh": "README.zh-CN.md", "group": { "en": "Guide", "zh": "指南" }, "title": { "en": "Overview & Config", "zh": "概览与统一配置" }, "summary": { "en": "Shared assets layout, system.xun, store.xun, and CLI commands.", "zh": "共享资源目录、system.xun、store.xun 与命令行说明。" } },
-    { "slug": "references", "source": "REFERENCES.md", "group": { "en": "Standards", "zh": "标准" }, "title": { "en": "References & Standards", "zh": "论文与技术标准致谢" }, "summary": { "en": "SemVer 2.0.0, FIPS 180-4, RFC 1951/1952, ZIP APPNOTE, and XDG Base Dir.", "zh": "SemVer 2.0.0、FIPS 180-4、RFC 1951/1952、ZIP 规范与 XDG 标准。" } }
+    { "slug": "overview", "source": "README.md", "source_zh": "README.zh-CN.md", "group": { "en": "Guide", "zh": "指南" }, "title": { "en": "Overview & Config", "zh": "概览与统一配置" }, "summary": { "en": "What the store includes, unified settings, and common commands.", "zh": "商店功能、统一设置与常用命令说明。" } },
+    { "slug": "references", "source": "REFERENCES.md", "group": { "en": "Standards", "zh": "标准" }, "title": { "en": "References & Standards", "zh": "论文与技术标准致谢" }, "summary": { "en": "Open standards and font licenses used by Xu App Store.", "zh": "锐派应用商店遵循的开放标准与字体许可。" } }
   ],
   "pages": [
     {

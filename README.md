@@ -1,18 +1,25 @@
-# `assets` — Xu App Store, Shared Resource Pack & Unified System Config
+# `assets` — Xu App Store & Unified System Settings
 
-`assets` (`org.xulang.assets`, `v0.1.1`) is the **Xu App Store** and versioned shared resource pack / unified system configuration center for the Xu desktop & XUOS ecosystem (`folio`, `forge`, `prompt`, `horizon`, `xubox`, `nexus`, `xum`, and `xuos`).
+`assets` (`org.xulang.assets`, `v0.1.1`) is the one-stop **Xu App Store**, shared font & theme pack, and unified settings hub for the Xu desktop & XUOS ecosystem (`folio`, `forge`, `prompt`, `horizon`, `xubox`, `nexus`, `xum`, and `xuos`).
 
-Every Store installer bundles the complete shared resource pack once, so companion apps stay lightweight with zero duplicate fonts.
+Install it once to discover, install, and update apps in one place — shared fonts and themes are downloaded once and reused across every app, keeping downloads small and giving all apps a consistent look.
+
+## Why Use It
+
+- **One place for all apps** — Browse the live app catalog, install, open, update, or remove apps with automatic download integrity checks.
+- **Smaller downloads, consistent look** — Shared fonts and themes install once so companion apps never duplicate font files and always feel cohesive.
+- **Set appearance once, apply everywhere** — Configure light/dark mode, accent color, font size, language, window buttons, and update preferences in a single Settings panel.
+- **Easy, safe installation** — Per-user Windows installer requires no administrator rights; Linux supports `.deb`, `.rpm`, and zero-root universal setup; updates preserve your personal settings.
 
 ## What's Inside
 
-- `fonts/` — Shared TTF font pack (`font.ttf`, `mono.ttf`, `cjk.ttf`, `icons.ttf`, `FONT_LICENSE.txt`)
-- `skins/` — Shared skins (`aurora-grid`, `cyber-amber`, `sakura-glass`)
-- `tables/` — Shared encoding lookup tables (`gbk_u16.bin`)
-- `defaults/` — Canonical `system.xun`, legacy `window_controls.conf`, `store.xun`, and bundled fallback `store_catalog.xun`
+- `fonts/` — Shared UI, monospace, CJK, and icon fonts (`font.ttf`, `mono.ttf`, `cjk.ttf`, `icons.ttf`, `FONT_LICENSE.txt`)
+- `skins/` — Ready-to-use appearance themes (`aurora-grid`, `cyber-amber`, `sakura-glass`)
+- `tables/` — Shared Chinese/Unicode text encoding table (`gbk_u16.bin`)
+- `defaults/` — Default settings (`system.xun`, `window_controls.conf`, `store.xun`) and bundled offline app catalog (`store_catalog.xun`)
 - `brand/` — Official RipeTap `logo.png` and WeChat Sponsor QR (`sponsor_qr.png`)
-- `manifest.xun` — SHA-256 and byte-size manifest for integrity verification
-- `assets` — Pure-Xu minimalist **Xu App Store** GUI, **System Settings**, and CLI package manager
+- `manifest.xun` — File list with integrity checksums and sizes
+- `assets` — Minimalist **Xu App Store** app, **System Settings** window, and command-line helper
 
 ## Remote Endpoints & Feedback
 

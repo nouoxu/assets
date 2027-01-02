@@ -1,18 +1,25 @@
-# `assets` — 锐派应用商店、共享资源包与统一系统配置中心
+# `assets` — 锐派应用商店与统一系统设置
 
-`assets`（`org.xulang.assets`，`v0.1.1`）是 Xu 桌面与 XUOS 生态（`folio`、`forge`、`prompt`、`horizon`、`xubox`、`nexus`、`xum`、`xuos`）的**锐派应用商店**、独立版本化共享资源包与统一系统配置应用。
+`assets`（`org.xulang.assets`，`v0.1.1`）是面向 Xu 桌面与 XUOS 生态（`folio`、`forge`、`prompt`、`horizon`、`xubox`、`nexus`、`xum`、`xuos`）的一站式**锐派应用商店**、共享字体主题包与统一系统设置中心。
 
-每个商店安装包均已内置完整共享资源，一次安装即可供生态内所有应用直接复用，无需重复下载字体。
+一次安装即可在一个地方浏览、安装和更新生态里的全部应用；字体与主题只需安装一次即可全局复用，省空间、省流量，也让所有应用外观保持统一。
+
+## 核心用途与优点
+
+- **一站式管理应用** — 在线浏览最新应用列表，一键安装、打开、更新或卸载，每次下载都会自动校验完整性。
+- **一次安装，全局复用** — 共享字体与主题集中存放，其他应用无需重复打包字体，安装包更小、界面风格更一致。
+- **一次设置，全生态生效** — 统一管理深浅色主题、强调色、字号、显示语言、窗口按钮与全局更新偏好。
+- **安装省心，不丢配置** — Windows 默认免管理员权限安装，Linux 支持 `.deb`、`.rpm` 与免 root 通用安装器；升级不会覆盖个人设置。
 
 ## 内容组成
 
-- `fonts/` — 共享字体包（`font.ttf`、`mono.ttf`、`cjk.ttf`、`icons.ttf`、`FONT_LICENSE.txt`）
-- `skins/` — 共享皮肤（`aurora-grid`、`cyber-amber`、`sakura-glass`）
+- `fonts/` — 共享界面、等宽、中文与图标字体（`font.ttf`、`mono.ttf`、`cjk.ttf`、`icons.ttf`、`FONT_LICENSE.txt`）
+- `skins/` — 开箱即用的外观皮肤（`aurora-grid`、`cyber-amber`、`sakura-glass`）
 - `tables/` — 共享编码转换表（`gbk_u16.bin`）
-- `defaults/` — 统一配置默认模板（`system.xun`、`window_controls.conf`、`store.xun`、内置离线目录 `store_catalog.xun`）
+- `defaults/` — 默认设置模板（`system.xun`、`window_controls.conf`、`store.xun`）与内置离线应用目录（`store_catalog.xun`）
 - `brand/` — 官方品牌 Logo（`logo.png`）与锐派微信赞赏码（`sponsor_qr.png`）
-- `manifest.xun` — 全量文件字节大小与 SHA-256 校验清单
-- `assets` — 纯 Xu 编写的极简**锐派应用商店** GUI、**系统设置**与命令行管理工具
+- `manifest.xun` — 全量文件校验清单与大小记录
+- `assets` — 简洁易用的**锐派应用商店**界面、**系统设置**窗口与命令行工具
 
 ## 在线配置源与反馈渠道
 

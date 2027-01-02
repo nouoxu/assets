@@ -30,13 +30,22 @@ fn short_badge(name &string) string {
     << (*name)[0:2]
 }
 
-fn trim_text(s &string, max_bytes int) string {
-    if s.len <= max_bytes { << *s + "" }
-    $cut := max_bytes
-    while cut > 0 && (((*s)[cut] & 255) & 0xC0) == 0x80 {
-        cut -= 1
+fn fit_text(c $&plat.Canvas, s &string, px int, max_w int) string {
+    if s.len == 0 || !c.fonts_ok || c.measure_text(s, px) <= max_w {
+        << *s + ""
     }
-    << (*s)[0:cut] + "…"
+    $cut := s.len
+    while cut > 0 {
+        cut -= 1
+        while cut > 0 && (((*s)[cut] & 255) & 0xC0) == 0x80 {
+            cut -= 1
+        }
+        cand := (*s)[0:cut] + "…"
+        if c.measure_text(&cand, px) <= max_w {
+            << cand
+        }
+    }
+    << "…"
 }
 
 fn kofi_url(s &SettingsState) string {
@@ -106,6 +115,7 @@ pub fn draw_store(c $&plat.Canvas, s &SettingsState, dark bool, acc int, ox int)
     $shown := 0
     for i in 0:s.catalog.apps.len {
         a := &s.catalog.apps[i]
+        if core.is_self_store_app(a) { -> }
         if !cat_matches(&s.store_cat_filter, &a.category) { -> }
         if shown >= 8 { <- }
         col := shown % 2
@@ -126,7 +136,7 @@ pub fn draw_store(c $&plat.Canvas, s &SettingsState, dark bool, acc int, ox int)
         _ := c.draw_text(cx + 64, cy + 36, "v" + a.version, 11, muted_col(dark))
 
         sum := app_display_sum(s, a)
-        _ := c.draw_text(cx + 16, cy + 64, trim_text(&sum, 38), 11, muted_col(dark))
+        _ := c.draw_text(cx + 16, cy + 64, fit_text(c, &sum, 11, card_w - 32), 11, muted_col(dark))
 
         inst := plat.detect_app_installed(&a.bin)
         inst_ver := plat.store_installed_version(&a.bin)
@@ -261,7 +271,7 @@ pub fn draw_about_modal_overlay(c $&plat.Canvas, s &SettingsState, dark bool, ac
 
     $detail := str(s.manifest.file_count) + " files · " + core.format_bytes(s.manifest.total_bytes)
     if s.upd_detail.len > 0 { detail = s.upd_detail + "" }
-    _ := c.draw_text(lx + 14, uy + 40, trim_text(&detail, 42), 11, muted)
+    _ := c.draw_text(lx + 14, uy + 40, fit_text(c, &detail, 11, lw - 28), 11, muted)
 
     chk_lbl := core.sel_s(s.upd_state == 3, lbl(s, "重试", "Retry"), lbl(s, "检查更新", "Check Updates"))
     chk_hov := in_rect(s.hover_x, s.hover_y, lx + 14, uy + 68, 116, 30)
@@ -368,6 +378,7 @@ pub fn handle_store_click(s $&SettingsState, x int, y int, ox int) bool {
     $shown := 0
     for i in 0:s.catalog.apps.len {
         a := &s.catalog.apps[i]
+        if core.is_self_store_app(a) { -> }
         if !cat_matches(&s.store_cat_filter, &a.category) { -> }
         if shown >= 8 { <- }
         col := shown % 2

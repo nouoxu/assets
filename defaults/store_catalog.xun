@@ -16,8 +16,8 @@ apps:
     sums_file: SHA256SUMS.txt
     homepage: https://folio.xulang.org
     accent: 38BDF8
-    summary: File explorer with tags and FolioIdx search engine
-    summary_zh: 支持标签与 FolioIdx 搜索引擎的文件管理器
+    summary: Browse, tag, search and preview files fast
+    summary_zh: 快速找文件、打标签整理和一键预览
   - id: org.xulang.forge
     name: Forge
     name_zh: 天工
@@ -29,8 +29,8 @@ apps:
     sums_file: SHA256SUMS.txt
     homepage: https://forge.xulang.org
     accent: FB923C
-    summary: Pure-Xu cross-platform code and text editor
-    summary_zh: 纯 Xu 编写的跨平台代码与文本编辑器
+    summary: Fast, lightweight editor for code and notes
+    summary_zh: 轻快好用的日常代码与文本编辑器
   - id: org.xulang.prompt
     name: Prompt
     name_zh: 令台
@@ -43,8 +43,8 @@ apps:
     extra_bins: xush
     homepage: https://prompt.xulang.org
     accent: FF385C
-    summary: GPU terminal emulator, VT500 engine and xush shell
-    summary_zh: GPU 终端模拟器、VT500 引擎与 xush Shell
+    summary: Fast, clean command-line terminal workspace
+    summary_zh: 流畅顺手的分屏命令行终端工具
   - id: org.xulang.horizon
     name: Horizon
     name_zh: 观澜
@@ -56,8 +56,8 @@ apps:
     sums_file: SHA256SUMS.txt
     homepage: https://horizon.xulang.org
     accent: 38BDF8
-    summary: Pure-Xu web browser and embeddable WebView engine
-    summary_zh: 纯 Xu 网页浏览器与可嵌入 WebView 引擎
+    summary: Clean, lightweight web browser for daily use
+    summary_zh: 清爽轻快的日常网页浏览器
   - id: org.xulang.xubox
     name: XuBox
     name_zh: 虚盒
@@ -69,8 +69,8 @@ apps:
     sums_file: SHA256SUMS.txt
     homepage: https://xubox.xulang.org
     accent: A78BFA
-    summary: Zero-GC single-binary container engine and micro-VMM
-    summary_zh: 零 GC 单二进制跨平台容器引擎与微虚拟机
+    summary: Run and manage isolated apps and containers
+    summary_zh: 轻松运行与管理隔离应用和容器环境
   - id: org.xulang.nexus
     name: Nexus
     name_zh: 枢链
@@ -82,8 +82,8 @@ apps:
     sums_file: SHA256SUMS.txt
     homepage: https://nexus.xulang.org
     accent: 34D399
-    summary: Pure-Xu 2D/3D game engine with Meshlet VisBuffer & XuScript
-    summary_zh: 纯 Xu 2D/3D 游戏引擎、Meshlet 管线与双轨脚本
+    summary: Create and publish 2D and 3D games
+    summary_zh: 一站式创作与发布 2D / 3D 游戏
   - id: org.xulang.xum
     name: XuM
     name_zh: 虚媒
@@ -95,8 +95,8 @@ apps:
     sums_file: SHA256SUMS.txt
     homepage: https://xum.xulang.org
     accent: F472B6
-    summary: GPU-first multimedia, VFX and AI processing engine
-    summary_zh: GPU 优先跨平台音视频、滤镜与 AI 媒体引擎
+    summary: Convert, edit, enhance audio, video & streams
+    summary_zh: 高效剪辑、转码、美化音视频与直播
   - id: org.xulang.assets
     name: Xu Assets & Store
     name_zh: 锐派资源与商店
@@ -108,5 +108,5 @@ apps:
     sums_file: SHA256SUMS.txt
     homepage: https://assets.xulang.org
     accent: F59E0B
-    summary: Shared fonts, system settings, app store and brand assets
-    summary_zh: 共享字体、系统设置、应用商店与品牌资源
+    summary: Install apps, manage fonts and system settings
+    summary_zh: 一键装应用，统一管理字体与系统设置

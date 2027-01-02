@@ -4,7 +4,7 @@ version: !ver 0.1.1
 schema_version: 1
 min_xu_version: 0.21.12
 file_count: 15
-total_bytes: 2440080
+total_bytes: 2439941
 files:
   - path: "brand/logo.png"
     sha256: "6bb31ec9207e9d8c1ef00988d80f9890c6acc244e9d7aa6f046d99b6478bb8f8"
@@ -16,8 +16,8 @@ files:
     sha256: "0170911fba2d41c98ac13ae035e9d14781322d5983721b415f23a1ed2a86261c"
     size: 382
   - path: "defaults/store_catalog.xun"
-    sha256: "083d2255c74200539740226256477907a4b0a3ecbaa1a2a0f7fc91b131763999"
-    size: 3712
+    sha256: "b83bfe4ede87e3011438b192bafde3dba514bae829b60f47b6ea8d64b4a5e5ac"
+    size: 3573
   - path: "defaults/system.xun"
     sha256: "c75036d49de44b94fdd04efddbfab5dfa8bbee514f3277a965e3c93e00094956"
     size: 535
