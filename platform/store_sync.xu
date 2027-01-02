@@ -7,6 +7,7 @@ core #assets/core
 #os/exec
 #strings
 #time
+#window
 
 pub struct StoreRefreshResult {
     pub ok bool
@@ -214,6 +215,14 @@ pub fn open_external_url(url &string) bool {
     }
     $cmd := exec.command("xdg-open", u + "")
     _ := cmd.start() >>> (err) {
+        _ := err
+        << false
+    }
+    << true
+}
+
+pub fn copy_to_clipboard(text &string) bool {
+    _ := window.set_clipboard_text(*text + "") >>> (err) {
         _ := err
         << false
     }

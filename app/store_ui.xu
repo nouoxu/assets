@@ -5,6 +5,9 @@ plat #assets/platform
 
 pub const SPONSOR_W = 380
 pub const SPONSOR_H = 440
+pub const ABOUT_W = 580
+pub const ABOUT_H = 364
+const ABOUT_HDR_H = 44
 
 fn cat_matches(filter &string, cat &string) bool {
     if filter.len == 0 || *filter == "All" { << true }
@@ -143,47 +146,169 @@ pub fn draw_store(c $&plat.Canvas, s &SettingsState, dark bool, acc int, ox int)
     draw_sponsor_panel(c, s, ox + col_w + 20, 64, 244, c.height - 92, dark, acc)
 }
 
+fn fill_bordered_rr(c $&plat.Canvas, x int, y int, w int, h int, rad int, fill int, bdr int) {
+    c.fill_round_rect(x, y, w, h, rad, bdr)
+    c.fill_round_rect(x + 1, y + 1, w - 2, h - 2, core.max_i(0, rad - 1), fill)
+}
+
+fn draw_centered_text(c $&plat.Canvas, cx int, w int, y int, text string, px int, rgb int) {
+    tw := c.measure_text(&text, px)
+    tx := cx + core.max_i(4, (w - tw) / 2)
+    _ := c.draw_text(tx, y, text, px, rgb)
+}
+
+fn draw_about_btn(c $&plat.Canvas, x int, y int, w int, h int, rad int, text string, px int, fill int, bdr int, fg int, draw_bdr bool) {
+    if draw_bdr {
+        fill_bordered_rr(c, x, y, w, h, rad, fill, bdr)
+    } else {
+        c.fill_round_rect(x, y, w, h, rad, fill)
+    }
+    tw := c.measure_text(&text, px)
+    tx := x + core.max_i(6, (w - tw) / 2)
+    _ := c.draw_text(tx, y + (h - px) / 2 - 1, text, px, fg)
+}
+
+fn about_origin(c_w int, c_h int, out_x $&int, out_y $&int) {
+    *out_x = core.clamp_i((c_w - ABOUT_W) / 2, 8, core.max_i(8, c_w - ABOUT_W - 8))
+    *out_y = core.clamp_i((c_h - ABOUT_H) / 2, 8, core.max_i(8, c_h - ABOUT_H - 8))
+}
+
 pub fn draw_about_modal_overlay(c $&plat.Canvas, s &SettingsState, dark bool, acc int) {
-    // Subtle dark scrim
+    // Backdrop scrim (alpha ~148 / 255 -> keep 107 / 255)
     $i := 0
     n := c.rgba.len
     while i + 3 < n {
-        c.rgba[i] = u8((int(c.rgba[i]) * 95) / 255)
-        c.rgba[i + 1] = u8((int(c.rgba[i + 1]) * 95) / 255)
-        c.rgba[i + 2] = u8((int(c.rgba[i + 2]) * 95) / 255)
+        c.rgba[i] = u8((int(c.rgba[i]) * 107) / 255)
+        c.rgba[i + 1] = u8((int(c.rgba[i + 1]) * 107) / 255)
+        c.rgba[i + 2] = u8((int(c.rgba[i + 2]) * 107) / 255)
         i += 4
     }
-    mw := 440
-    mh := core.sel_i(s.sponsor_popup, 456, 264)
-    mx := (c.width - mw) / 2
-    my := (c.height - mh) / 2
-    c.fill_round_rect(mx, my, mw, mh, 14, card_col(dark))
-    c.stroke_round_rect(mx, my, mw, mh, 14, border_col(dark))
+    $mx := 0
+    $my := 0
+    about_origin(c.width, c.height, $&mx, $&my)
+    elev := card_col(dark)
+    surf := surface_col(dark)
+    bdr := border_col(dark)
+    fg := fg_col(dark)
+    muted := muted_col(dark)
+    chip := chip_col(dark)
 
-    if s.sponsor_popup {
-        draw_sponsor_panel(c, s, mx + 12, my + 12, mw - 24, mh - 58, dark, acc)
-        draw_btn(c, mx + 16, my + mh - 40, 84, 28, lbl(s, "返回", "Back"), false, dark, acc)
-        draw_btn(c, mx + mw - 100, my + mh - 40, 84, 28, lbl(s, "关闭", "Close"), true, dark, acc)
-        <<
-    }
+    // Soft outer shadow + neutral shell (no loud orange border/header)
+    c.fill_round_rect(mx + 2, my + 6, ABOUT_W, ABOUT_H, 14, core.sel_i(dark, 0x05070B, 0xCBD5E1))
+    fill_bordered_rr(c, mx, my, ABOUT_W, ABOUT_H, 14, elev, bdr)
 
+    // 44px Header with single top-left 22x22 close box
+    c.fill_rect(mx + 1, my + ABOUT_HDR_H - 1, ABOUT_W - 2, 1, bdr)
+    cl_hov := in_rect(s.hover_x, s.hover_y, mx + 11, my + 11, 22, 22)
+    draw_modal_close_box(c, dark, mx + 11, my + 11, cl_hov)
+    _ := c.draw_text(mx + 44, my + 14, lbl(s, "关于 Assets", "About Assets"), 14, fg)
+
+    // Left column (x = mx + 20, w = 320)
+    lx := mx + 20
+    lw := 320
+
+    // 1. Identity block (y = my + 62, h = 56)
     if s.app_logo.width > 0 {
-        c.blit_rgba_scaled(&s.app_logo, mx + 24, my + 24, 44, 44)
+        c.blit_rgba_scaled(&s.app_logo, lx, my + 66, 48, 48)
     } else {
-        c.fill_round_rect(mx + 24, my + 24, 44, 44, 10, acc)
-        _ := c.draw_text(mx + 39, my + 34, "A", 20, 0x0B0F17)
+        c.fill_round_rect(lx, my + 66, 48, 48, 12, acc)
+        _ := c.draw_text(lx + 16, my + 78, "A", 20, 0x0B0F17)
     }
-    _ := c.draw_text(mx + 82, my + 24, "Assets  v" + core.APP_VERSION, 18, fg_col(dark))
-    _ := c.draw_text(mx + 82, my + 50, core.ASSETS_ID + "  ·  MIT", 12, muted_col(dark))
+    nm := "Assets"
+    nw := c.measure_text(&nm, 16)
+    _ := c.draw_text(lx + 60, my + 68, nm, 16, fg)
+    ver_s := "v" + core.APP_VERSION
+    vw := core.max_i(44, c.measure_text(&ver_s, 11) + 14)
+    px := lx + 60 + nw + 10
+    fill_bordered_rr(c, px, my + 68, vw, 20, 5, chip, bdr)
+    draw_centered_text(c, px, vw, my + 72, ver_s, 11, muted)
+    _ := c.draw_text(lx + 60, my + 95, core.ASSETS_ID + " · MIT · assets.xulang.org", 11, muted)
 
-    c.fill_rect(mx + 24, my + 84, mw - 48, 1, border_col(dark))
-    _ := c.draw_text(mx + 24, my + 104, lbl(s, "客户反馈邮箱", "Support Email"), 12, muted_col(dark))
-    _ := c.draw_text(mx + 24, my + 128, core.SUPPORT_EMAIL, 15, acc)
-    _ := c.draw_text(mx + 24, my + 160, lbl(s, "目录源: ", "Catalog: ") + s.store_cfg.catalog_url, 11, muted_col(dark))
+    // 2. Software Update card (x = lx, y = my + 134, w = 320, h = 112)
+    uy := my + 134
+    fill_bordered_rr(c, lx, uy, lw, 112, 10, surf, bdr)
+    _ := c.draw_text(lx + 14, uy + 14, lbl(s, "软件更新", "Software Update"), 13, fg)
+    $st_txt := lbl(s, "当前 v", "Current v") + core.APP_VERSION
+    $st_col := muted
+    $show_dot := false
+    if s.upd_state == 1 {
+        st_txt = lbl(s, "已是最新", "Up to date")
+        st_col = 0x22C55E
+        show_dot = true
+    } else if s.upd_state == 2 {
+        st_txt = lbl(s, "已更新", "Updated")
+        st_col = 0x22C55E
+        show_dot = true
+    } else if s.upd_state == 3 {
+        st_txt = lbl(s, "检查失败", "Check failed")
+        st_col = 0xEF4444
+        show_dot = true
+    } else if s.upd_state == 4 {
+        st_txt = lbl(s, "校验通过", "Verified")
+        st_col = 0x22C55E
+        show_dot = true
+    } else if s.upd_state == 5 {
+        st_txt = lbl(s, "校验异常", "Verify failed")
+        st_col = 0xEF4444
+        show_dot = true
+    }
+    sw := c.measure_text(&st_txt, 11)
+    st_x := lx + lw - 14 - sw
+    if show_dot {
+        c.fill_circle(st_x - 9, uy + 21, 3, st_col)
+    }
+    _ := c.draw_text(st_x, uy + 15, st_txt, 11, st_col)
 
-    by := my + mh - 54
-    draw_btn(c, mx + 24, by, 148, 34, lbl(s, "赞赏支持", "Support · Ko-fi"), true, dark, 0xD97706)
-    draw_btn(c, mx + mw - 106, by, 82, 34, lbl(s, "关闭", "Close"), false, dark, acc)
+    $detail := str(s.manifest.file_count) + " files · " + core.format_bytes(s.manifest.total_bytes)
+    if s.upd_detail.len > 0 { detail = s.upd_detail + "" }
+    _ := c.draw_text(lx + 14, uy + 40, trim_text(&detail, 42), 11, muted)
+
+    chk_lbl := core.sel_s(s.upd_state == 3, lbl(s, "重试", "Retry"), lbl(s, "检查更新", "Check Updates"))
+    chk_hov := in_rect(s.hover_x, s.hover_y, lx + 14, uy + 68, 116, 30)
+    chk_bg := core.sel_i(chk_hov, acc, acc)
+    draw_about_btn(c, lx + 14, uy + 68, 116, 30, 7, chk_lbl, 12, chk_bg, acc, 0x0B0F17, false)
+
+    ver_hov := in_rect(s.hover_x, s.hover_y, lx + 138, uy + 68, 102, 30)
+    draw_about_btn(c, lx + 138, uy + 68, 102, 30, 7, lbl(s, "校验资源", "Verify Assets"), 12, core.sel_i(ver_hov, elev, chip), bdr, fg, true)
+
+    // 3. Feedback Email card (x = lx, y = my + 260, w = 320, h = 84)
+    fy := my + 260
+    fill_bordered_rr(c, lx, fy, lw, 84, 10, surf, bdr)
+    _ := c.draw_text(lx + 14, fy + 14, lbl(s, "反馈与支持", "Feedback & Support"), 12, muted)
+    _ := c.draw_text(lx + 14, fy + 44, core.SUPPORT_EMAIL, 13, acc)
+    cp_hov := in_rect(s.hover_x, s.hover_y, mx + 260, my + 300, 66, 28)
+    draw_about_btn(c, mx + 260, my + 300, 66, 28, 6, lbl(s, "复制", "Copy"), 12, core.sel_i(cp_hov, elev, chip), bdr, fg, true)
+
+    // Vertical divider (1px at mx + 356, my + 62..344)
+    c.fill_rect(mx + 356, my + 62, 1, 282, bdr)
+
+    // Right column — Sponsor Support (x = mx + 372, w = 188)
+    rx := mx + 372
+    rw := 188
+    draw_centered_text(c, rx, rw, my + 60, lbl(s, "赞赏支持", "Support RipeTap"), 13, fg)
+    draw_centered_text(c, rx, rw, my + 81, lbl(s, "支持锐派持续开源迭代", "Back independent Xu tools"), 11, muted)
+
+    // White QR frame 156x156 at (mx + 388, my + 104) with 6px padding
+    qx := mx + 388
+    qy := my + 104
+    c.fill_round_rect(qx, qy, 156, 156, 10, 0xFFFFFF)
+    if s.sponsor_qr.width > 0 {
+        c.blit_rgba_scaled(&s.sponsor_qr, qx + 6, qy + 6, 144, 144)
+    } else {
+        draw_centered_text(c, qx, 156, qy + 70, "sponsor_qr.png", 11, 0x334155)
+    }
+    draw_centered_text(c, rx, rw, my + 266, lbl(s, "微信扫一扫赞赏", "WeChat Sponsor QR"), 11, muted)
+
+    // Locale-aware Ko-fi button (tonal in ZH, subtle amber in EN)
+    is_zh := ui_is_zh(s)
+    kf_hov := in_rect(s.hover_x, s.hover_y, mx + 376, my + 294, 180, 32)
+    if is_zh {
+        draw_about_btn(c, mx + 376, my + 294, 180, 32, 7, "海外赞赏 · Ko-fi", 12, core.sel_i(kf_hov, elev, chip), bdr, fg, true)
+    } else {
+        kf_bg := core.sel_i(kf_hov, 0xF59E0B, 0xD97706)
+        draw_about_btn(c, mx + 376, my + 294, 180, 32, 7, "Support on Ko-fi", 12, kf_bg, kf_bg, 0xFFFFFF, false)
+    }
+    draw_centered_text(c, rx, rw, my + 331, lbl(s, "感谢您的支持", "Thank you for your support"), 11, muted)
 }
 
 pub fn render_sponsor_window(c $&plat.Canvas, s &SettingsState) {
@@ -272,53 +397,61 @@ pub fn handle_store_click(s $&SettingsState, x int, y int, ox int) bool {
 }
 
 pub fn handle_about_modal_click(s $&SettingsState, x int, y int) bool {
-    mw := 440
-    mh := core.sel_i(s.sponsor_popup, 456, 264)
-    mx := (WIN_W - mw) / 2
-    my := (WIN_H - mh) / 2
-    if !in_rect(x, y, mx, my, mw, mh) {
+    $mx := 0
+    $my := 0
+    about_origin(WIN_W, WIN_H, $&mx, $&my)
+    if !in_rect(x, y, mx, my, ABOUT_W, ABOUT_H) {
         s.about_modal = false
         s.sponsor_popup = false
         << true
     }
-    if s.sponsor_popup {
-        px := mx + 12
-        py := my + 12
-        pw := mw - 24
-        ph := mh - 58
-        qr_box := core.clamp_i(core.min_i(pw - 40, ph - 180), 140, 210)
-        ky := py + 62 + qr_box + 24
-        if in_rect(x, y, px + 20, ky, pw - 40, 32) {
-            u := kofi_url(s)
-            _ := plat.open_external_url(&u)
-            << true
-        }
-        if in_rect(x, y, mx + 16, my + mh - 40, 84, 28) {
-            s.sponsor_popup = false
-            << true
-        }
-        if in_rect(x, y, mx + mw - 100, my + mh - 40, 84, 28) {
-            s.about_modal = false
-            s.sponsor_popup = false
-            << true
-        }
-        << true
-    }
-    by := my + mh - 54
-    if in_rect(x, y, mx + 24, by, 148, 34) {
-        if !ui_is_zh(s) {
-            u := kofi_url(s)
-            if plat.open_external_url(&u) {
-                s.status_ok = true
-                s.status_msg = "Opened " + u
-                << true
-            }
-        }
-        s.sponsor_popup = true
-        << true
-    }
-    if in_rect(x, y, mx + mw - 106, by, 82, 34) {
+    // Single top-left close box
+    if in_rect(x, y, mx + 11, my + 11, 22, 22) {
         s.about_modal = false
+        s.sponsor_popup = false
+        << true
+    }
+    lx := mx + 20
+    uy := my + 134
+    // Primary update button
+    if in_rect(x, y, lx + 14, uy + 68, 116, 30) {
+        ur := plat.check_or_update_assets(&s.assets_dir, &"", &"", true, false)
+        s.upd_detail = ur.message + ""
+        s.status_ok = ur.ok
+        s.status_msg = ur.message + ""
+        if !ur.ok {
+            s.upd_state = 3
+        } else if ur.updated {
+            s.upd_state = 2
+            s.manifest = plat.load_installed_manifest(&s.assets_dir)
+        } else {
+            s.upd_state = 1
+        }
+        << true
+    }
+    // Secondary Verify Assets button
+    if in_rect(x, y, lx + 138, uy + 68, 102, 30) {
+        vr := plat.verify_assets_dir(&s.assets_dir)
+        s.upd_detail = vr.message + ""
+        s.upd_state = core.sel_i(vr.ok, 4, 5)
+        s.status_ok = vr.ok
+        s.status_msg = "Verify: " + vr.message
+        << true
+    }
+    // Copy feedback email
+    if in_rect(x, y, mx + 260, my + 300, 66, 28) {
+        em := core.SUPPORT_EMAIL
+        ok := plat.copy_to_clipboard(&em)
+        s.status_ok = ok
+        s.status_msg = core.sel_s(ok, "Copied " + em, em)
+        << true
+    }
+    // Ko-fi button
+    if in_rect(x, y, mx + 376, my + 294, 180, 32) {
+        u := kofi_url(s)
+        ok := plat.open_external_url(&u)
+        s.status_ok = ok
+        s.status_msg = core.sel_s(ok, "Opened " + u, u)
         << true
     }
     << true

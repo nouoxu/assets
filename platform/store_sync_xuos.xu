@@ -89,3 +89,8 @@ pub fn open_external_url(url &string) bool {
     xuos_request_open_url(url)
     << true
 }
+
+pub fn copy_to_clipboard(text &string) bool {
+    _ := text
+    << false
+}

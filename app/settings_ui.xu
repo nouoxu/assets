@@ -24,6 +24,8 @@ pub struct SettingsState {
     pub app_logo plat.RgbaImage
     pub sponsor_popup bool
     pub about_modal bool
+    pub upd_state int
+    pub upd_detail string
     pub section int
     pub assets_dir string
     pub manifest core.AssetManifest
@@ -58,6 +60,8 @@ pub fn init_state() SettingsState {
         app_logo: logo,
         sponsor_popup: false,
         about_modal: false,
+        upd_state: 0,
+        upd_detail: "",
         section: SECT_STORE,
         assets_dir: adir,
         manifest: mf,
@@ -109,6 +113,40 @@ fn draw_btn(c $&plat.Canvas, x int, y int, w int, h int, text string, active boo
     tw := c.measure_text(&text, 12)
     tx := x + core.max_i(8, (w - tw) / 2)
     _ := c.draw_text(tx, y + (h - 14) / 2 - 1, text, 12, use_fg)
+}
+
+fn surface_col(dark bool) int { if dark { << 0x151821 } << 0xF1F5F9 }
+
+fn draw_modal_close_box(c $&plat.Canvas, dark bool, ox int, oy int, hov bool) {
+    $buf := []u32{}
+    buf.resize_zero(22 * 22)
+    for ly in 0:22 {
+        for lx in 0:22 {
+            si := ((oy + ly) * c.width + (ox + lx)) * 4
+            if si + 3 < c.rgba.len {
+                r := u32(c.rgba[si])
+                g := u32(c.rgba[si + 1])
+                b := u32(c.rgba[si + 2])
+                buf[ly * 22 + lx] = u32(0xFF000000) | (r << u32(16)) | (g << u32(8)) | b
+            }
+        }
+    }
+    unsafe {
+        p := ($&buf[0]) as *raw u32
+        widgets.paint_modal_close_argb_ptr(p, 22, 22, 22, 1, 0, 0, dark, hov)
+    }
+    for ly in 0:22 {
+        for lx in 0:22 {
+            px := buf[ly * 22 + lx]
+            di := ((oy + ly) * c.width + (ox + lx)) * 4
+            if di + 3 < c.rgba.len {
+                c.rgba[di] = u8((px >> u32(16)) & u32(255))
+                c.rgba[di + 1] = u8((px >> u32(8)) & u32(255))
+                c.rgba[di + 2] = u8(px & u32(255))
+                c.rgba[di + 3] = u8(255)
+            }
+        }
+    }
 }
 
 fn draw_top_left_logo_controls(c $&plat.Canvas, s &SettingsState, dark bool) {
@@ -330,7 +368,7 @@ pub fn render_settings(c $&plat.Canvas, s &SettingsState) {
         _ := c.draw_text(tx + 16, ty + 8, s.status_msg, 12, core.sel_i(s.status_ok, fg_col(dark), 0xF87171))
     }
 
-    if s.about_modal {
+    if s.about_modal || s.sponsor_popup {
         draw_about_modal_overlay(c, s, dark, acc)
     }
 }
@@ -350,7 +388,7 @@ pub fn handle_click(s $&SettingsState, x int, y int) {
     s.hover_x = x
     s.hover_y = y
 
-    if s.about_modal {
+    if s.about_modal || s.sponsor_popup {
         _ := handle_about_modal_click(s, x, y)
         <<
     }
